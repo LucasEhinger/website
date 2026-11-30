@@ -26,7 +26,7 @@
 
     - question: How does the bunkhouse support MITOC’s mission?
       answer: |
-        The core of MITOC’s mission is to make outdoor recreation accessible to all, with a special focus on new students who do not have previous outdoors experience. For this reason, it is important to have a place where MITOC members can sleep in all seasons which is inexpensive and does not require experience nor special equipment.
+        The core of MITOC’s mission is to make outdoor recreation accessible to all, with a special focus on new students who do not have previous outdoors experience. For this reason, it is important to have a place where MITOC members can sleep in all seasons which is inexpensive and requires neither experience nor special equipment.
 
     - question: Why doesn’t the bunkhouse include a kitchen or lounge area?
       answer: |
@@ -42,13 +42,13 @@
 
     - question: Why not use prefab structures, tiny houses, or yurts?
       answer: |
-        Yurts and prefab buildings cost much less up front, but they don't meet our long-term club needs. Our main concerns are durability, codes/safety, and heating, as well as our experience at Intervale, which has a (non-heated) yurt.
+        Yurts, tiny houses, and prefab buildings cost much less up front, but they don't meet our long-term club needs. Our main concerns are durability, codes/safety, and heating, as well as our experience at Intervale, which has a (non-heated) yurt.
 
-        While yurts and prefab buildings are significantly cheaper, they don’t last nearly as long, especially under heavy use through harsh New England winters. Based on our experience with yurts at Intervale, we expect a yurt to last a decade or two at most. Building and maintaining a yurt village at Camelot would require a new construction project every several years. Instead, we want to make a generational investment through a permanent structure that better meets club needs and lasts a century or more.
+        They don’t last nearly as long as a permanent building, especially under heavy use through harsh New England winters. Based on our experience with yurts at Intervale, we expect a yurt to last a decade or two at most. Building and maintaining a yurt village at Camelot would require a new construction project every several years. Instead, we want to make a generational investment through a permanent structure that better meets club needs and lasts a century or more.
 
         Building new sleeping space for %bunkhouse_capacity% club members requires meeting modern building codes and MIT's standards for facilities which house students. These have come a long way since 1973!
 
-        Additionally, yurts are hard to keep warm (inefficient and poorly insulated) and usually rely on wood stoves if heated. This means keyholders need fire safety training, which is a current pain point with the current Camelot cabin, as well as an ongoing risk of fire. Because the bunkhouse will be well-insulated and energy efficient, it won't require much electric heat to stay warm when in use, and use won't require fire safety training.
+        Additionally, yurts are hard to keep warm (inefficient and poorly insulated) and usually rely on wood stoves if heated. This means keyholders need fire safety training, which is a pain point with the existing Camelot cabin, as well as an ongoing risk of fire. Because the bunkhouse will be well-insulated and energy efficient, it won't require much electric heat to stay warm when in use, and use won't require fire safety training.
 
         We have also found that the Intervale yurt sees relatively little use. Given the choice, most people would rather sleep in the cabin, even in the summer when heating is not a priority.
 
@@ -61,28 +61,32 @@
   questions:
     - question: How much will the new bunkhouse cost?
       answer: |
-        The bunkhouse project will cost %total_cost% in total. That covers Phase 1 (the new parking lot, bridge, and access trail, and the final construction drawings, completed in 2025) and Phase 2 (construction of the bunkhouse itself). We updated this estimate in 2026, using initial quotes from general contractors based on the finished construction drawings.
+        The bunkhouse project will cost %total_cost% in total. That covers Phase 0 (the initial design work with Maclay Architects, 2019–2021), Phase 1 (the new parking lot, bridge, and access trail, and the final construction drawings, completed in 2025), and Phase 2 (construction of the bunkhouse itself). We updated this estimate in November 2026, using initial quotes from general contractors based on the finished construction drawings.
 
-    - question: Why is the new estimate so much more?
+    - question: Why is the new goal so much larger?
       answer: |
         Our original fundraising target was $500,000. The %total_cost% is higher for two reasons:
         * **It covers the whole project.** The $500,000 was for the bunkhouse building alone. It did not include architectural costs, project administration costs, the improved access trail and bridge, or the parking lot which the town of Groton required.
-        * **Costs have increased with inflation.** The $500,000 was an early estimate, made before the design was finished, based on similar bunkhouses the Dartmouth Outing Club built in the previous decade. Following the pandemic, costs have increased significantly. The %total_cost% includes both the previous costs (architectural, construction, and administration), as well as firm bunkhouse construction quotes from general contractors, priced from the finished construction drawings.
+        * **Costs have increased with inflation.** The $500,000 was an early estimate, made before the design was finished, based on similar bunkhouses the Dartmouth Outing Club built in the previous decade. Following the pandemic, costs have also increased significantly. The %total_cost% includes both the previous costs from Phases 0 and 1, as well as bunkhouse construction quotes from general contractors, priced from the finished construction drawings. We expect the bunkhouse structure to cost about $850,000.
 
     - question: What does the %total_cost% cover?
       old_ids: [what-expenses-are-not-included-in-the-13-million-estimated-cost]
       answer: |
         The %total_cost% covers the whole project:
-        * The initial design work with Maclay Architects (Phase 0, 2019–2021).
-        * Construction of the new parking lot, which the town of Groton requested as a condition for granting our zoning exemption for the property.
-        * Construction of the access trail and bridge to the bunkhouse site.
-        * Initial site preparation.
-        * Construction of the bunkhouse itself.
-        * Design and project support from architects, structural and geotechnical engineers, MIT Facilities, and others.
+        * **Phase 0: design (2019–2021)**
+          * The initial design work with Maclay Architects.
+        * **Phase 1: site work (2022–2025)**
+          * Construction of the new parking lot, which the town of Groton requested as a condition for granting our zoning exemption for the property.
+          * Construction of the access trail and bridge to the bunkhouse site, which was necessary to allow small construction vehicles to access the bunkhouse site.
+          * Design and project support from architects, structural and geotechnical engineers, MIT Facilities, and others, including the final construction drawings.
+        * **Phase 2: the bunkhouse (2026–2027)**
+          * Initial site preparation.
+          * Construction of the bunkhouse itself.
+          * Project support from the architects, engineers, and MIT Facilities during construction.
 
-    - question: What did we spend Phase 1 on?
+    - question: What did we spend Phases 0 and 1 on?
       answer: |
-        Phase 1 was completed in spring 2025. Here's where the money went:
+        Phase 1 fundraising paid for both the Phase 0 design work (2019–2021) and Phase 1, which was completed in spring 2025. Here's where the money went:
 
         | Item | Cost | Share |
         |:-----|-----:|------:|
@@ -129,7 +133,7 @@
   questions:
     - question: What are the phases of the project?
       answer: |
-        * **Phase 0: design (2019--2021).** MITOC worked with Maclay Architects on the initial bunkhouse design.
+        * **Phase 0: design (2019--2021).** MITOC worked with Maclay Architects on the initial bunkhouse design, paid for from Phase 1 fundraising.
         * **Phase 1: site work (2022--2025).** Fundraising from 2022 to 2024 raised %phase1_raised%. In 2024 and 2025 we built the new parking lot, bridge, and access trail, and completed the final construction drawings for the bunkhouse.
         * **Phase 2: the bunkhouse (2026--2027).** We're raising %phase2_cost% to build the bunkhouse itself, breaking ground in %groundbreaking% and finishing in %completion%.
 
@@ -149,7 +153,7 @@
 
     - question: Will students be involved in construction? Alums?
       answer: |
-        The new bunkhouse will be built by a professional general contractor, and their legal requirements for the worksite will require MITOC member participation to be structured and premeditated. Nevertheless, where possible, we plan to involve MITOC members in the construction process.
+        The new bunkhouse will be built by a professional general contractor, and their legal requirements for the worksite will require MITOC member participation to be structured and planned in advance. Nevertheless, where possible, we plan to involve MITOC members in the construction process.
 
 - id: building
   title: Building and site
@@ -168,7 +172,7 @@
 
     - question: Will there be vehicle access to the bunkhouse?
       answer: |
-        Regular property users will continue to park their vehicles near North Groton Road and hike in %walk_from_parking% to reach the Camelot buildings.  The bunkhouse access trail has steep grades and a loose surface, but seasonal access by construction vehicles may be possible.
+        The widened access trail and bridge allow construction and emergency vehicles to reach the bunkhouse, but regular visitors will still park near North Groton Road and walk in %walk_from_parking%.
 
 - id: people
   title: Who's involved
