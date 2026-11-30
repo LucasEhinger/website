@@ -63,6 +63,12 @@
       answer: |
         The bunkhouse project will cost %total_cost% in total. That covers Phase 1 (the new parking lot, bridge, and access trail, and the final construction drawings, completed in 2025) and Phase 2 (construction of the bunkhouse itself). We updated this estimate in 2026, using initial quotes from general contractors based on the finished construction drawings.
 
+    - question: Why is the new estimate so much more?
+      answer: |
+        Our original fundraising target was $500,000. The %total_cost% is higher for two reasons:
+        * **It covers the whole project.** The $500,000 was for the bunkhouse building alone. It did not include architectural costs, the improved access trail and bridge, or the parking lot which the town of Groton required.
+        * **Costs have increased with inflation.** The $500,000 was an early estimate, made before the design was finished, based on similar bunkhouses the Dartmouth Outing Club built in the previous decade. Following the pandemic, costs have increased significantly. The %total_cost% includes both the previous costs (architectural, construction, and administration), as well as firm bunkhouse construction quotes from general contractors, priced from the finished construction drawings.
+
     - question: What does the %total_cost% cover?
       old_ids: [what-expenses-are-not-included-in-the-13-million-estimated-cost]
       answer: |
@@ -74,6 +80,36 @@
         * Design and project support from architects, structural and geotechnical engineers, MIT Facilities, and others.
 
         The initial design work with Maclay Architects (Phase 0, 2019–2021) was funded and completed before the fundraising campaign launched, so it isn't part of the %total_cost%.
+
+    - question: What did we spend Phase 1 on?
+      answer: |
+        Phase 1 was completed in spring 2025. Here's where the money went:
+
+        | Item | Cost | Share |
+        |:-----|-----:|------:|
+        | Site construction (parking lot, trail, bridge) | $281,593 | 66% |
+        | Architect & design | $106,848 | 25% |
+        | MIT project administration | $27,223 | 6% |
+        | Cost estimating | $5,000 | 1% |
+        | Third-party testing/inspection | $2,902 | 1% |
+        |=====
+        | Total | $423,566 | 100% |
+        {: .bunkhouse-cost-table}
+
+    - question: Where will the Phase 2 money go?
+      answer: |
+        Phase 2 will cost %phase2_cost%, almost all for building the bunkhouse itself. Based on a general contractor's construction budget from a November 2026 quote, the breakdown is as follows:
+
+        | Item | Share |
+        |:-----|------:|
+        | Building shell: framing, siding, roof, insulation, windows, and doors | 34% |
+        | Systems: composting toilets, heat and ventilation, sprinklers, wiring, and fire alarm | 19% |
+        | Site work and foundation: clearing, grading, retaining wall, concrete piers, and basement | 17% |
+        | Interior: bunks, gear storage, benches, floors, finishes, and the deck | 16% |
+        | Construction management: on-site superintendent, project manager, site office, equipment, and cleanup | 14% |
+        {: .bunkhouse-cost-table}
+
+        We are still in the process of soliciting quotes from general contractors, and the total construction cost could fall slightly, though other contractors and architects we've consulted agree that this total is reasonable. We will update total cost and donation numbers regularly throughout the course of the project.
 
     - question: How will the bunkhouse be funded?
       answer: |
