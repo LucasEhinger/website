@@ -73,13 +73,12 @@
       old_ids: [what-expenses-are-not-included-in-the-13-million-estimated-cost]
       answer: |
         The %total_cost% covers the whole project:
+        * The initial design work with Maclay Architects (Phase 0, 2019–2021).
         * Construction of the new parking lot, which the town of Groton requested as a condition for granting our zoning exemption for the property.
         * Construction of the access trail and bridge to the bunkhouse site.
         * Initial site preparation.
         * Construction of the bunkhouse itself.
         * Design and project support from architects, structural and geotechnical engineers, MIT Facilities, and others.
-
-        The initial design work with Maclay Architects (Phase 0, 2019–2021) was funded and completed before the fundraising campaign launched, so it isn't part of the %total_cost%.
 
     - question: What did we spend Phase 1 on?
       answer: |
@@ -130,7 +129,7 @@
   questions:
     - question: What are the phases of the project?
       answer: |
-        * **Phase 0: design (2019--2021).** MITOC worked with Maclay Architects on the initial bunkhouse design. This was funded and completed before the fundraising campaign launched.
+        * **Phase 0: design (2019--2021).** MITOC worked with Maclay Architects on the initial bunkhouse design.
         * **Phase 1: site work (2022--2025).** Fundraising from 2022 to 2024 raised %phase1_raised%. In 2024 and 2025 we built the new parking lot, bridge, and access trail, and completed the final construction drawings for the bunkhouse.
         * **Phase 2: the bunkhouse (2026--2027).** We're raising %phase2_cost% to build the bunkhouse itself, breaking ground in %groundbreaking% and finishing in %completion%.
 
