@@ -1,0 +1,25 @@
+# Settings for the photo page at /about/photos, which shows the club's photos
+# straight from its Flickr account.
+#
+# user_id:  the club account's Flickr ID (an "NSID", like 12345678@N02).
+#           Find it at https://www.flickr.com/services/api/explore/flickr.people.findByUsername
+# api_key:  a Flickr API key for that account. Only the KEY goes here, never
+#           the SECRET: the page reads public photos from the browser, so the
+#           key is public by design and can do nothing but read them.
+
+flickr:
+  user_id: "205107852@N03"
+  api_key: "af508b885180e1edfbadffcb849fb2f9"
+
+# Photos with this tag are shown as Highlights at the top of the page, and the
+# "Highlights only" switch narrows a search to them.
+highlights_tag: highlight
+
+# Flickr gives tags back without their spaces ("ice climbing" comes back as
+# iceclimbing). This is how each one is written on the page; a tag not listed
+# is shown as Flickr has it.
+tag_labels:
+  iceclimbing: ice climbing
+
+# The year slider in Advanced search runs from first_year to this year.
+first_year: 1940

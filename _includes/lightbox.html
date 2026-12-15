@@ -2,14 +2,16 @@
   Full-screen photo viewer. Include once on a page, then mark photo links with
   data-lightbox="group-name": clicking one opens it full screen, and the arrows
   (or arrow keys / swipe) move between photos with the same group name.
-  An optional data-caption="..." is shown under the photo.
+  An optional data-caption="..." is shown under the photo, and an optional
+  data-source="url" adds a link to where the photo lives (data-source-label
+  names it, "Source" by default).
 {% endcomment %}
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
   <button type="button" class="lightbox-close" aria-label="Close">&times;</button>
   <button type="button" class="lightbox-nav lightbox-prev" aria-label="Previous photo">&#8249;</button>
   <figure>
     <img alt="">
-    <figcaption></figcaption>
+    <figcaption><span class="lightbox-text"></span> <a class="lightbox-source" target="_blank" rel="noopener" hidden></a></figcaption>
   </figure>
   <button type="button" class="lightbox-nav lightbox-next" aria-label="Next photo">&#8250;</button>
 </div>
@@ -20,6 +22,8 @@
   .lightbox figure { margin: 0; max-width: calc(100vw - 140px); text-align: center; }
   .lightbox img { max-width: 100%; max-height: calc(100vh - 90px); object-fit: contain; }
   .lightbox figcaption { color: #ddd; margin-top: 10px; font-size: 15px; }
+  .lightbox-source { margin-left: 8px; color: #9cc8f0; white-space: nowrap; }
+  .lightbox-source[hidden] { display: none; }
   .lightbox button { position: absolute; border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; line-height: 1; }
   .lightbox button:hover, .lightbox button:focus-visible { background: rgba(255, 255, 255, 0.3); }
   .lightbox-close { top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 22px; font-size: 32px; }
@@ -38,6 +42,8 @@
   var box = document.getElementById('lightbox');
   var img = box.querySelector('img');
   var caption = box.querySelector('figcaption');
+  var captionText = caption.querySelector('.lightbox-text');
+  var source = caption.querySelector('.lightbox-source');
   var prev = box.querySelector('.lightbox-prev');
   var next = box.querySelector('.lightbox-next');
   var items = [], index = 0, opener = null, touchX = null;
@@ -48,8 +54,14 @@
     var thumb = link.querySelector('img');
     img.src = link.getAttribute('href');
     img.alt = thumb ? thumb.alt : '';
-    caption.textContent = link.getAttribute('data-caption') || '';
-    caption.hidden = !caption.textContent;
+    captionText.textContent = link.getAttribute('data-caption') || '';
+    var src = link.getAttribute('data-source');
+    source.hidden = !src;
+    if (src) {
+      source.href = src;
+      source.textContent = link.getAttribute('data-source-label') || 'Source';
+    }
+    caption.hidden = !captionText.textContent && !src;
     prev.disabled = i === 0;
     next.disabled = i === items.length - 1;
     // Preload neighbours so arrowing feels instant.
@@ -58,15 +70,28 @@
 
   function open(link) {
     var group = link.getAttribute('data-lightbox');
+    var wasOpen = !box.hidden;
     items = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox="' + group + '"]'));
     opener = link;
     box.hidden = false;
     document.body.style.overflow = 'hidden';
     show(items.indexOf(link));
     box.querySelector('.lightbox-close').focus();
+    // An entry of its own in the history, at the same address, so the
+    // browser's Back button (or a phone's back gesture) closes the viewer
+    // rather than leaving the page. Opening another photo while the viewer
+    // is up swaps the photo and keeps that one entry.
+    if (!wasOpen) history.pushState({ lightbox: true }, '');
   }
 
+  // The x, Escape and a click beside the photo close it by going back over
+  // the viewer's history entry, so Back afterwards does what it did before.
   function close() {
+    if (history.state && history.state.lightbox) history.back();
+    else closeNow();
+  }
+
+  function closeNow() {
     box.hidden = true;
     img.removeAttribute('src');
     document.body.style.overflow = '';
@@ -80,6 +105,15 @@
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     open(link);
+  });
+  // Going back over the viewer's entry closes it. That Back belongs to the
+  // viewer alone, so the page's own history handling (the photo page's
+  // search state, say) never sees it. This include sits above the page's
+  // scripts, so its listener runs first.
+  window.addEventListener('popstate', function (e) {
+    if (box.hidden) return;
+    e.stopImmediatePropagation();
+    closeNow();
   });
   prev.addEventListener('click', function () { step(-1); });
   next.addEventListener('click', function () { step(1); });
