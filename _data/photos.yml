@@ -20,6 +20,22 @@ highlights_tag: highlight
 # is shown as Flickr has it.
 tag_labels:
   iceclimbing: ice climbing
+  winterschool: Winter School
+
+# The tags under the search box, a row per group, in this order. Within a
+# row, photos with ANY of the chosen tags match; with tags chosen in several
+# rows, a photo needs one from EACH (paddling, at Camelot). Write tags as
+# Flickr stores them: lowercase, no spaces. A tag in no group goes in a last
+# row, "More"; a row whose tags no photo has yet is not shown.
+tag_groups:
+  - name: Activity
+    tags: [hiking, paddling, iceclimbing, skiing, climbing]
+  - name: Place
+    tags: [intervale, camelot]
+  - name: Program
+    tags: [winterschool]
+  - name: Season
+    tags: [winter, spring, summer, fall]
 
 # The year slider in Advanced search runs from first_year to this year.
 first_year: 1940

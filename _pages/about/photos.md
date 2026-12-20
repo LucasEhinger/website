@@ -34,29 +34,43 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   button.photo-tag:hover, button.photo-tag:focus-visible { background: #dfeaf5; }
   .photo-tag-n { margin-left: 3px; color: #7f97ae; }
   .photo-tag-on { background: #337ab7; border-color: #337ab7; color: #fff; }
-  .photo-tag-x { margin: 0 -3px 0 5px; padding: 0 2px; border: 0; background: none; color: #fff; font-size: 15px; line-height: 1; }
-  .photo-tag-x:hover, .photo-tag-x:focus-visible { color: #ffd; }
   .photo-tag-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; max-width: 640px; }
   .photo-tag-filter .photo-tag { margin: 0; }
   button.photo-tag-on, button.photo-tag-on:hover, button.photo-tag-on:focus-visible { background: #337ab7; border-color: #337ab7; color: #fff; }
   button.photo-tag-on:hover { background: #286090; }
   button.photo-tag-on .photo-tag-n { color: #d6e6f5; }
-  /* In Advanced search, the tags take a line of their own above the years. */
-  .photo-controls .photo-adv-tags { display: block; margin-right: 0; }
-  .photo-adv-tags .photo-tag-filter { margin-top: 2px; max-width: none; }
+  /* Tags, under the search box: click one to narrow to it, click it again to undo. */
+  /* A row per tag group (_data/photos.yml), its name on the left. */
+  .photo-tag-row { margin-top: 10px; }
+  .photo-tag-group { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  .photo-tag-group-name { flex: none; width: 62px; font-size: 13px; font-weight: 700; }
+  .photo-tag-row .photo-tag-filter { margin-top: 0; max-width: none; }
+  .photo-tag-row .photo-tag-note { display: block; color: #888; font-size: 12px; }
+  /* No photo has this tag along with the tags chosen in the other rows. */
+  .photo-tag.photo-tag-zero { opacity: 0.5; }
   /* Results line: the count, and the Albums / Photos switch beside it. */
   .photo-results-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 12px; }
   .photo-results-bar .photo-status { margin: 0; }
   .photo-view-label { margin-right: 4px; color: #777; font-size: 13px; }
-  /* Albums: cards with a cover photo, like the GNARMPFSK archive's. */
-  .photo-albums { display: flex; flex-wrap: wrap; margin: 0 -15px; }
-  .photo-album { margin-bottom: 30px; }
-  .photo-album h4 { margin: 8px 0 4px; }
+  /* Albums: compact cards (cover, title, count and years) in a grid, two
+     across on a phone. The description and tags are in the album itself. */
+  .photo-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px 16px; margin-bottom: 10px; }
+  .photo-album { min-width: 0; }
+  .photo-album h4 { margin: 7px 0 2px; font-size: 15px; line-height: 1.35;
+                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .photo-album h4 a { color: inherit; }
-  .photo-album-cover img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #eee; }
-  .photo-meta { color: #777; margin-bottom: 6px; }
+  .photo-album-cover img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #eee; border-radius: 3px; }
+  .photo-meta { color: #777; font-size: 13px; }
   .photo-meta strong { color: #337ab7; font-weight: 600; }
-  .photo-album-desc { font-size: 15px; line-height: 1.5; margin: 0; }
+  @media (max-width: 480px) {
+    .photo-albums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
+  }
+  /* Albums by decade, newest first, with a row of decades to jump to. */
+  .photo-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+  .photo-jump .photo-tag { margin: 0; font-size: 13px; }
+  .photo-decade { margin-bottom: 26px; scroll-margin-top: 66px; }   /* clear of the fixed 50px navbar */
+  .photo-decade-head { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e5e5e5; font-size: 19px; }
+  .photo-decade-head small { margin-left: 6px; color: #777; font-size: 13px; font-weight: normal; }
   /* Photos: a grid of square-cropped thumbnails; the full photo opens in the lightbox. */
   .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 15px; }
   .photo-tile { margin: 0; }
@@ -113,6 +127,32 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   #lightbox.lucky-open figure { margin-bottom: 56px; }
   #lightbox.lucky-open img { max-height: calc(100vh - 150px); }
   #lightbox .lightbox-lucky[hidden] { display: none; }
+  @media (min-width: 900px) {
+    #lightbox.has-info.info-open .lightbox-lucky { left: calc(50% - 170px); }
+  }
+  @media (max-width: 899px) {
+    #lightbox.has-info.info-open .lightbox-lucky { display: none; }
+  }
+  /* The details panel beside a full-screen photo (filled by detailsHtml below). */
+  #lightbox .lbi-title { margin: 0 0 4px; color: #fff; font-size: 20px; line-height: 1.3; }
+  #lightbox .lbi-date { margin: 0 0 14px; color: #bbb; }
+  #lightbox .lbi-unknown { font-style: italic; color: #999; }
+  #lightbox .lbi-desc { margin: 0 0 14px; white-space: pre-line; overflow-wrap: anywhere; }
+  #lightbox .lbi-facts { margin: 0 0 14px; }
+  #lightbox .lbi-facts dt { color: #999; font-size: 12px; font-weight: normal; text-transform: uppercase; letter-spacing: 0.04em; }
+  #lightbox .lbi-facts dd { margin: 0 0 10px; }
+  #lightbox .lightbox-info a { color: #9cc8f0; }
+  #lightbox .lbi-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  #lightbox .lbi-tags a { padding: 1px 10px; border: 1px solid #4a6076; border-radius: 12px; color: #cfe0f0; font-size: 13px; text-decoration: none; }
+  #lightbox .lbi-tags a:hover, #lightbox .lbi-tags a:focus-visible { background: #2c3e50; }
+  #lightbox .lbi-actions { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #333; }
+  #lightbox .lbi-actions a { display: block; margin-bottom: 6px; }
+  /* The viewer styles its own buttons as round overlay controls; these are
+     plain text buttons in the panel. */
+  #lightbox .lightbox-info .lbi-share { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  #lightbox .lightbox-info .lbi-share button { position: static; padding: 4px 12px; border: 1px solid #4a6076; border-radius: 4px;
+                                               background: none; color: #cfe0f0; font-size: 14px; line-height: 1.4; }
+  #lightbox .lightbox-info .lbi-share button:hover, #lightbox .lightbox-info .lbi-share button:focus-visible { background: #2c3e50; }
 </style>
 
 <div class="photo-page">
@@ -126,13 +166,12 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     </button>
     <button type="button" class="btn btn-default" id="photo-lucky" title="Open a random photo">I'm feeling lucky</button>
   </div>
-  {% comment %}Tags chosen as filters, each with an x to remove it; they're chosen in Advanced search.{% endcomment %}
-  <div class="photo-tag-filter" id="photo-tags-selected" hidden></div>
+  {% comment %}Every tag, with how many photos have it; chosen ones are solid. Filled in once the photos load.{% endcomment %}
+  <div class="photo-tag-row" id="photo-tag-row" hidden>
+    <div id="photo-tag-chips"></div>
+    <span class="photo-tag-note" id="photo-tag-note" hidden>Any chosen tag in a row will do; with tags chosen in more than one row, photos need one from each. Click a tag again to remove it.</span>
+  </div>
   <div class="photo-advanced form-inline" id="photo-advanced" hidden>
-    <div class="form-group photo-adv-tags">
-      <label id="photo-tags-label">Tags <small class="text-muted">(photos with any of the ones chosen)</small></label>
-      <div class="photo-tag-filter" id="photo-tag-chips" role="group" aria-labelledby="photo-tags-label"></div>
-    </div>
     <div class="form-group">
       <label id="photo-years-label">Taken: <span id="photo-years-value">{{ cfg.first_year }}–{{ this_year }}</span></label>
       <div class="year-hist" id="photo-year-hist" aria-hidden="true"></div>
@@ -190,7 +229,9 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   </div>
   <div class="photo-section">
     <h3>Albums</h3>
-    <div class="photo-albums" id="photo-albums"></div>
+    {% comment %}By decade, newest first: a button per decade, then a section per decade.{% endcomment %}
+    <nav class="photo-jump" id="photo-albums-jump" aria-label="Jump to a decade" hidden></nav>
+    <div id="photo-albums"></div>
   </div>
 </div>
 
@@ -214,7 +255,6 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   var HIGHLIGHT = {{ cfg.highlights_tag | default: "highlight" | jsonify }};
   var LABELS = {{ cfg.tag_labels | jsonify }} || {};
   var PER_PAGE = 60;
-  var CARD_TAGS = 6;
   var SOURCE_LABEL = 'View on Flickr';
 
   function $(id) { return document.getElementById(id); }
@@ -228,7 +268,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   var albumHead = $('photo-album-head');
   var viewBox = $('photo-view');
   var viewButtons = viewBox.querySelectorAll('[data-view]');
-  var selectedBox = $('photo-tags-selected');
+  var tagRow = $('photo-tag-row');
   var tagChips = $('photo-tag-chips');
   var yearFrom = $('photo-year-from');
   var yearTo = $('photo-year-to');
@@ -264,9 +304,10 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   // request per album, kept for the rest of the visit. Tags, years and
   // album grouping all work from it; only free text goes back to Flickr.
   //   album {id, title, desc, count, cover, page, photos[]}
-  //   photo {id, album, title, tags[], year, date, posted, thumb, large, page}
-  var INDEX_KEY = 'mitoc-photo-index-v3', INDEX_MAX_AGE = 3600e3;
-  var index = null;
+  //   photo {id, album, title, desc, tags[], year, date, gran, posted, thumb, large, original, ow, oh, page}
+  var INDEX_KEY = 'mitoc-photo-index-v4', INDEX_MAX_AGE = 3600e3;
+  var index = null;    // a promise of the albums
+  var loaded = null;   // the albums, once they are in
 
   function photoOf(p, albumId) {
     var tags = p.tags ? p.tags.split(' ') : [];
@@ -275,9 +316,13 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     if (p.title === 'dummy name') p.title = '';   // the placeholder some upload tools leave for an empty title
     var date = p.datetakenunknown === '1' || p.datetakenunknown === 1 ? '' : (p.datetaken || '').slice(0, 10);
     return {
-      id: p.id, album: albumId, title: p.title, tags: tags, date: date, year: date ? +date.slice(0, 4) : null,
+      id: p.id, album: albumId, title: p.title, desc: (p.description && p.description._content) || '', tags: tags,
+      date: date, year: date ? +date.slice(0, 4) : null,
+      // How exact the date is: 0 to the second, 4 the month, 6 the year, 8 circa.
+      gran: +p.datetakengranularity || 0,
       posted: +p.dateupload || 0,
       thumb: p.url_w || p.url_z || p.url_c, mid: p.url_z || p.url_c || p.url_w, large: p.url_b || p.url_l || p.url_c || p.url_z || p.url_w,
+      original: p.url_o || '', ow: +p.width_o || 0, oh: +p.height_o || 0,
       page: 'https://www.flickr.com/photos/' + USER + '/' + p.id
     };
   }
@@ -286,7 +331,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     var out = [];
     function page(n) {
       return call('flickr.photosets.getPhotos', { photoset_id: id, user_id: USER, media: 'photos', per_page: 500, page: n,
-                                                   extras: 'tags,date_taken,date_upload,url_w,url_z,url_c,url_b,url_l' })
+                                                   extras: 'description,tags,date_taken,date_upload,url_w,url_z,url_c,url_b,url_l,url_o' })
         .then(function (j) {
           j.photoset.photo.forEach(function (p) { out.push(photoOf(p, id)); });
           return n < +j.photoset.pages ? page(n + 1) : out;
@@ -321,9 +366,22 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
         try { sessionStorage.setItem(INDEX_KEY, JSON.stringify({ at: Date.now(), albums: albums })); } catch (e) {}
         return albums;
       });
-      index.catch(function () { index = null; });
+      index.then(function (albums) { loaded = albums; }, function () { index = null; });
     }
     return index;
+  }
+
+  // A photo or album by its id, from the albums that are in.
+  var lookup = { albums: null, photos: {}, byAlbum: {} };
+  function findPhoto(id) { indexLookup(); return lookup.photos[id]; }
+  function findAlbum(id) { indexLookup(); return lookup.byAlbum[id]; }
+  function indexLookup() {
+    if (!loaded || lookup.albums === loaded) return;
+    lookup = { albums: loaded, photos: {}, byAlbum: {} };
+    loaded.forEach(function (a) {
+      lookup.byAlbum[a.id] = a;
+      a.photos.forEach(function (p) { if (!lookup.photos[p.id]) lookup.photos[p.id] = p; });
+    });
   }
 
   // Free-text search: the ids Flickr matches, in its best-match order.
@@ -371,23 +429,53 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     }).join('') + (cut.length < list.length ? '<span class="photo-tag-n">+' + (list.length - cut.length) + ' more</span>' : '');
   }
 
-  // The chosen tags, under the search box, and every tag in Advanced search,
-  // chosen ones solid. A photo needs only one of the chosen tags, so each
-  // count is simply how many photos have that tag.
+  // Tag groups (Activity, Place…) from _data/photos.yml; any other tag is in "More".
+  var GROUPS = ({{ cfg.tag_groups | jsonify }} || []).map(function (g) {
+    return { name: String(g.name), tags: (g.tags || []).map(normalizeTag) };
+  });
+  var GROUP_OF = {};
+  GROUPS.forEach(function (g) { g.tags.forEach(function (t) { if (!GROUP_OF[t]) GROUP_OF[t] = g.name; }); });
+  var MORE = 'More';
+  function groupOf(t) { return GROUP_OF[t] || MORE; }
+
+  // Whether a photo has the chosen tags: one of them from each group that
+  // has any chosen. `except` leaves one group out (for counting its own tags).
+  function hasChosenTags(p, except) {
+    var need = {};
+    state.tags.forEach(function (t) {
+      var g = groupOf(t);
+      if (g !== except) (need[g] = need[g] || []).push(t);
+    });
+    return Object.keys(need).every(function (g) {
+      return need[g].some(function (t) { return p.tags.indexOf(t) >= 0; });
+    });
+  }
+
+  // Every tag under the search box, a row per group, chosen ones solid (click
+  // again to take one off). Inside an album, only its own tags. Each count is
+  // how many photos have that tag and also the tags chosen in the other rows,
+  // so a 0 in another row means adding that tag would find nothing.
   var tagPhotos = [];
-  function drawSelected(allPhotos) {
-    selectedBox.innerHTML = state.tags.map(function (t) {
-      return '<span class="photo-tag photo-tag-on">' + escapeHtml(label(t)) +
-        '<button type="button" class="photo-tag-x" data-remove-tag="' + escapeHtml(t) + '" aria-label="Remove tag ' + escapeHtml(label(t)) + '">&times;</button></span>';
-    }).join('');
-    selectedBox.hidden = !state.tags.length;
+  function drawTags(allPhotos) {
     if (allPhotos) tagPhotos = allPhotos;
-    var counts = countTags(tagPhotos);
-    state.tags.forEach(function (t) { counts[t] = counts[t] || 0; });
-    tagChips.innerHTML = Object.keys(counts).filter(pillTag).sort(byCount(counts)).map(function (t) {
-      var on = state.tags.indexOf(t) >= 0;
-      return '<button type="button" class="photo-tag' + (on ? ' photo-tag-on' : '') + '" data-' + (on ? 'remove-tag' : 'chip-tag') + '="' + escapeHtml(t) + '"' +
-        ' aria-pressed="' + on + '">' + escapeHtml(label(t)) + '<span class="photo-tag-n">' + counts[t] + '</span></button>';
+    tagRow.hidden = !tagPhotos.length;   // until the photos are in, every count would read 0
+    $('photo-tag-note').hidden = !state.tags.length;
+    var present = countTags(tagPhotos);
+    var grouped = {};
+    GROUPS.forEach(function (g) { g.tags.forEach(function (t) { grouped[t] = true; }); });
+    var rows = GROUPS.map(function (g) { return { name: g.name, tags: g.tags }; });
+    rows.push({ name: MORE, tags: Object.keys(present).filter(function (t) { return !grouped[t]; }).sort(byCount(present)) });
+    tagChips.innerHTML = rows.map(function (row, i) {
+      var shown = row.tags.filter(function (t) { return pillTag(t) && (present[t] || state.tags.indexOf(t) >= 0); });
+      if (!shown.length) return '';
+      var counts = countTags(tagPhotos.filter(function (p) { return hasChosenTags(p, row.name); }));
+      return '<div class="photo-tag-group"><span class="photo-tag-group-name" id="photo-tag-group-' + i + '">' + escapeHtml(row.name) + '</span>' +
+        '<div class="photo-tag-filter" role="group" aria-labelledby="photo-tag-group-' + i + '">' + shown.map(function (t) {
+          var on = state.tags.indexOf(t) >= 0, n = counts[t] || 0;
+          return '<button type="button" class="photo-tag' + (on ? ' photo-tag-on' : n ? '' : ' photo-tag-zero') + '"' +
+            ' data-' + (on ? 'remove-tag' : 'chip-tag') + '="' + escapeHtml(t) + '" aria-pressed="' + on + '">' +
+            escapeHtml(label(t)) + '<span class="photo-tag-n">' + n + '</span></button>';
+        }).join('') + '</div></div>';
     }).join('');
   }
 
@@ -401,14 +489,15 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   // Everything that matches the search, before and after the year range:
   // the histogram counts the former, the results show the latter.
   function match(albums, textOrder) {
-    // Any one of the chosen tags will do; Highlights only still has to hold too.
+    // One chosen tag from each tag group in use (hasChosenTags); Highlights
+    // only still has to hold too.
     var tags = state.tags, high = state.highlights && normalizeTag(HIGHLIGHT);
     var hist = {}, kept = [];
     albums.forEach(function (a) {
       if (state.album && a.id !== state.album) return;
       a.photos.forEach(function (p) {
         if (textOrder && !(p.id in textOrder)) return;
-        if (tags.length && !tags.some(function (t) { return p.tags.indexOf(t) >= 0; })) return;
+        if (tags.length && !hasChosenTags(p)) return;
         if (high && p.tags.indexOf(high) < 0) return;
         if (p.year) hist[p.year] = (hist[p.year] || 0) + 1;
         if (inYears() && (!p.year || p.year < state.from || p.year > state.to)) return;
@@ -431,34 +520,84 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
 
   // ---- Drawing --------------------------------------------------------------------
 
-  // Full screen, a photo links to its album on this page; inside the album
-  // there is nowhere further to go, and Flickr is linked from the album's header.
-  function tile(p, group) {
-    var caption = [p.title, p.year].filter(Boolean).join(' · ');
-    var source = group === 'album' ? '' :
-      ' data-source="?album=' + encodeURIComponent(p.album) + '" data-source-label="View album"';
-    return '<figure class="photo-tile"><a href="' + escapeHtml(p.large) + '" data-lightbox="' + group + '"' +
-      ' data-caption="' + escapeHtml(caption) + '"' + source + '>' +
-      '<img src="' + escapeHtml(group === 'highlights' ? p.mid || p.thumb : p.thumb) + '" alt="' + escapeHtml(p.title || ('Photo' + (p.year ? ' from ' + p.year : ''))) + '" loading="lazy"></a>' +
-      '<figcaption title="' + escapeHtml(caption) + '">' + escapeHtml(p.title) +
-      (group === 'highlights' ? '<span class="photo-year">' + (p.year || 'undated') + '</span>' : '') + '</figcaption></figure>';
+  // A photo's date, only as exact as Flickr says it is: "October 10, 2026",
+  // "March 1993", "2001", "circa 1993". Short form: just the year ("c. 1993").
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function dateLabel(p, short) {
+    if (!p.date) return '';
+    var y = p.date.slice(0, 4), month = MONTHS[+p.date.slice(5, 7) - 1];
+    if (p.gran >= 8) return (short ? 'c. ' : 'circa ') + y;
+    if (p.gran >= 6 || short || !month) return y;
+    if (p.gran >= 4) return month + ' ' + y;
+    return month + ' ' + +p.date.slice(8, 10) + ', ' + y;
   }
 
+  // Each tile opens full screen; the details panel there (detailsHtml) finds
+  // the photo again by its data-photo-id.
+  function tile(p, group) {
+    var when = dateLabel(p, true);
+    var caption = [p.title, when].filter(Boolean).join(' · ');
+    return '<figure class="photo-tile"><a href="' + escapeHtml(p.large) + '" data-lightbox="' + group + '"' +
+      ' data-photo-id="' + escapeHtml(p.id) + '" data-caption="' + escapeHtml(caption) + '">' +
+      '<img src="' + escapeHtml(group === 'highlights' ? p.mid || p.thumb : p.thumb) + '" alt="' + escapeHtml(p.title || ('Photo' + (when ? ' from ' + when : ''))) + '" loading="lazy"></a>' +
+      '<figcaption title="' + escapeHtml(caption) + '">' + escapeHtml(p.title) +
+      (group === 'highlights' ? '<span class="photo-year">' + (when || 'undated') + '</span>' : '') + '</figcaption></figure>';
+  }
+
+  // A compact card: cover, title, count and years. The description and tags
+  // are shown once the album is open.
   // matched: the album's photos that match the current search, or null when browsing.
   function albumCard(a, matched) {
-    var desc = a.desc.length > 160 ? a.desc.slice(0, 160).replace(/\s\S*$/, '') + '…' : a.desc;
     var href = '?album=' + encodeURIComponent(a.id);
     var cover = matched ? matched[0].thumb : a.cover;
     var count = matched
-      ? '<strong>' + matched.length + ' of ' + a.count + '</strong> photos match'
+      ? '<strong>' + matched.length + ' of ' + a.count + '</strong> match'
       : a.count + (a.count === 1 ? ' photo' : ' photos');
-    return '<div class="photo-album col-xs-12 col-sm-6 col-md-4">' +
-      '<a class="photo-album-cover" href="' + href + '" data-album="' + escapeHtml(a.id) + '">' +
+    return '<div class="photo-album">' +
+      '<a class="photo-album-cover" href="' + href + '" data-album="' + escapeHtml(a.id) + '" tabindex="-1" aria-hidden="true">' +
       (cover ? '<img src="' + escapeHtml(cover) + '" alt="" loading="lazy">' : '') + '</a>' +
-      '<h4><a href="' + href + '" data-album="' + escapeHtml(a.id) + '">' + escapeHtml(a.title) + '</a></h4>' +
-      '<div class="photo-meta">' + count + yearSpan(matched || a.photos) + '</div>' +
-      (desc ? '<p class="photo-album-desc">' + escapeHtml(desc) + '</p>' : '') +
-      '<div class="photo-tags">' + (a.photos.length ? tagPills(countTags(matched || a.photos), CARD_TAGS) : '') + '</div></div>';
+      '<h4 title="' + escapeHtml(a.title) + '"><a href="' + href + '" data-album="' + escapeHtml(a.id) + '">' + escapeHtml(a.title) + '</a></h4>' +
+      '<div class="photo-meta">' + count + yearSpan(matched || a.photos) + '</div></div>';
+  }
+
+  // An album's first and last year, from its photos' dates (null when none is dated).
+  function albumYears(a) {
+    var ys = a.photos.map(function (p) { return p.year; }).filter(Boolean);
+    return ys.length ? { lo: Math.min.apply(null, ys), hi: Math.max.apply(null, ys) } : null;
+  }
+  // Newest trip first, by its photos' dates, not by when the album was made
+  // on Flickr; undated albums last.
+  function newestFirst(albums) {
+    var years = {};
+    albums.forEach(function (a) { years[a.id] = albumYears(a); });
+    return albums.slice().sort(function (a, b) {
+      var ya = years[a.id], yb = years[b.id];
+      if (!ya || !yb) return !ya - !yb || a.title.localeCompare(b.title);
+      return yb.hi - ya.hi || yb.lo - ya.lo || a.title.localeCompare(b.title);
+    });
+  }
+
+  // Browsing: a section per decade (by each album's latest year), newest
+  // first, and a button per decade to jump to it.
+  function drawDecades(albums) {
+    var sections = [], byKey = {};
+    newestFirst(albums).forEach(function (a) {
+      var y = albumYears(a);
+      var key = y ? Math.floor(y.hi / 10) * 10 + 's' : 'Undated';
+      if (!byKey[key]) { byKey[key] = { key: key, albums: [] }; sections.push(byKey[key]); }
+      byKey[key].albums.push(a);
+    });
+    var jump = $('photo-albums-jump');
+    jump.innerHTML = sections.map(function (s) {
+      return '<button type="button" class="photo-tag" data-jump="' + s.key + '">' + s.key +
+        '<span class="photo-tag-n">' + s.albums.length + '</span></button>';
+    }).join('');
+    jump.hidden = sections.length < 2;
+    $('photo-albums').innerHTML = sections.map(function (s) {
+      return '<section class="photo-decade" id="albums-' + s.key + '">' +
+        '<h4 class="photo-decade-head">' + s.key + ' <small>' + plural(s.albums.length, 'album', 'albums') + '</small></h4>' +
+        '<div class="photo-albums">' + s.albums.map(function (a) { return albumCard(a, null); }).join('') + '</div></section>';
+    }).join('');
   }
 
   // "· 1998" or "· 1992–1993", from the photos' dates; "· undated" when none has one.
@@ -521,7 +660,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
 
   function render() {
     var mine = ++request;
-    var changed = state.tags.length + inYears() + (state.sort !== 'date-taken-desc') + state.highlights;
+    var changed = inYears() + (state.sort !== 'date-taken-desc') + state.highlights;   // what is set in Advanced search
     advancedCount.textContent = changed;
     advancedCount.hidden = !changed;
     Array.prototype.forEach.call(viewButtons, function (b) {
@@ -529,7 +668,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    drawSelected(null);
+    drawTags(null);
     drawYears();
 
     var mode = state.album ? 'album' : searching() ? 'search' : 'browse';
@@ -545,7 +684,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
       var albums = got[0], textOrder = got[1];
       var all = [];
       albums.forEach(function (a) { all = all.concat(a.photos); });
-      drawSelected(state.album ? (albums.filter(function (a) { return a.id === state.album; })[0] || { photos: [] }).photos : all);
+      drawTags(state.album ? (albums.filter(function (a) { return a.id === state.album; })[0] || { photos: [] }).photos : all);
       var m = match(albums, textOrder);
       drawHist(m.hist);
       if (mode === 'browse') return showBrowse(albums, all);
@@ -556,7 +695,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
 
   function showBrowse(albums, all) {
     say(albums.length ? '' : 'No albums yet.');
-    $('photo-albums').innerHTML = albums.map(function (a) { return albumCard(a, null); }).join('');
+    drawDecades(albums);
     var high = sortPhotos(all.filter(function (p) { return p.tags.indexOf(normalizeTag(HIGHLIGHT)) >= 0; }));
     $('photo-highlights-section').hidden = !high.length;
     $('photo-highlights-grid').innerHTML = high.map(function (p) { return tile(p, 'highlights'); }).join('');
@@ -589,7 +728,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     }
     var groups = {};
     m.photos.forEach(function (p) { (groups[p.album] = groups[p.album] || []).push(p); });
-    var hits = albums.filter(function (a) { return groups[a.id]; });
+    var hits = newestFirst(albums.filter(function (a) { return groups[a.id]; }));
     var photoCount = m.photos.length;
     say(hits.length ? plural(photoCount, 'photo', 'photos') + ' in ' + plural(hits.length, 'album', 'albums') + ' match.' : 'No photos match.');
     albumResults.innerHTML = hits.map(function (a) { return albumCard(a, groups[a.id]); }).join('');
@@ -690,23 +829,108 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   strip.addEventListener('scroll', drawStripArrows, { passive: true });
   window.addEventListener('resize', drawStripArrows);
 
-  // Which album the photo open full screen belongs to, read from the viewer's
-  // "View album" link as it changes (opening a photo, or arrowing to the next).
-  var lightboxAlbum = '';
-  new MutationObserver(function () {
-    var src = document.querySelector('#lightbox .lightbox-source');
-    var m = src && /album=([^&]+)/.exec(src.getAttribute('href') || '');
-    lightboxAlbum = m ? decodeURIComponent(m[1]) : '';
-  }).observe(document.querySelector('#lightbox .lightbox-source'), { attributes: true, attributeFilter: ['href'] });
+  // ---- The full-screen viewer's details panel ---------------------------------
+
+  var lightbox = $('lightbox');
+
+  // Flickr descriptions may hold a little HTML; the panel shows them as text.
+  // (Never write the page body's closing tag in this script, even in a
+  // string: the jekyll-target-blank plugin cuts the page at the first one.)
+  function plainText(html) {
+    var doc = new DOMParser().parseFromString(String(html || '').replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+    return (doc.body ? doc.body.textContent : '').trim();
+  }
+  // Credits, as the club writes them: a description that ends with
+  // "Photo: Jane Doe." or "Provided by Joe Holmes." Failing that, an album
+  // description that says so anywhere ("Provided by Joe Holmes. Ice climbing…").
+  var PHOTO_CREDIT = /(?:^|\s)(Photos?:|Photos? by|Provided by)\s*([^\n]{1,80}?)\.?\s*$/i;
+  var ALBUM_CREDIT = /(Photos?:|Photos? by|Provided by)\s*([^.\n]{1,80})/i;
+  function creditOf(m) { return { label: /^provided/i.test(m[1]) ? 'Provided by' : 'Photo by', name: m[2].trim() }; }
+  function words(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+
+  function detailsHtml(p) {
+    var album = findAlbum(p.album);
+    var desc = plainText(p.desc), who = null;
+    var m = PHOTO_CREDIT.exec(desc);
+    if (m) { who = creditOf(m); desc = desc.slice(0, m.index).trim(); }
+    if (!who && album) { m = ALBUM_CREDIT.exec(plainText(album.desc)); if (m) who = creditOf(m); }
+    // Many descriptions only repeat the title ("Yurt construction." under
+    // "Yurt construction (2)"); those add nothing.
+    if (desc && p.title && words(p.title).indexOf(words(desc)) >= 0) desc = '';
+    var when = dateLabel(p, false);
+    var tags = p.tags.filter(pillTag);
+    return '<h2 class="lbi-title">' + (p.title ? escapeHtml(p.title) : '<span class="lbi-unknown">Untitled</span>') + '</h2>' +
+      '<p class="lbi-date">' + (when ? escapeHtml(when) : '<span class="lbi-unknown">Date unknown</span>') + '</p>' +
+      (desc ? '<p class="lbi-desc">' + escapeHtml(desc) + '</p>' : '') +
+      '<dl class="lbi-facts">' +
+        (album ? '<dt>Album</dt><dd><a href="?album=' + encodeURIComponent(album.id) + '" data-viewer-album="' + escapeHtml(album.id) + '">' +
+                 escapeHtml(album.title) + '</a></dd>' : '') +
+        (who ? '<dt>' + who.label + '</dt><dd>' + escapeHtml(who.name) + '</dd>' : '') +
+        (tags.length ? '<dt>Tags</dt><dd class="lbi-tags">' + tags.map(function (t) {
+          return '<a href="?tags=' + encodeURIComponent(t) + '&amp;view=photos" data-viewer-tag="' + escapeHtml(t) + '" title="All photos tagged ' +
+            escapeHtml(label(t)) + '">' + escapeHtml(label(t)) + '</a>';
+        }).join('') + '</dd>' : '') +
+      '</dl>' +
+      '<div class="lbi-actions"><a href="' + escapeHtml(p.page) + '" target="_blank" rel="noopener">' + SOURCE_LABEL + ' &#8599;</a>' +
+        (p.original ? '<a href="' + escapeHtml(p.original) + '" target="_blank" rel="noopener">Full size' +
+                      (p.ow && p.oh ? ' (' + p.ow + ' &times; ' + p.oh + ')' : '') + ' &#8599;</a>' : '') +
+        '<div class="lbi-share">' +
+          '<button type="button" data-copy-link="' + escapeHtml(shortLink(p.id)) + '">Copy Flickr link</button>' +
+          (navigator.share ? '<button type="button" data-share-link="' + escapeHtml(shortLink(p.id)) + '" data-share-title="' +
+                             escapeHtml(p.title || (album && album.title) || 'MITOC photo') + '">Share&hellip;</button>' : '') +
+        '</div></div>';
+  }
+
+  // Flickr's short link for a photo, flic.kr/p/ and the photo's id in base 58.
+  var BASE58 = '123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+  function shortLink(id) {
+    var n = Number(id), s = '';
+    if (!(n > 0) || n > Number.MAX_SAFE_INTEGER) return 'https://www.flickr.com/photos/' + USER + '/' + id;
+    while (n > 0) { s = BASE58.charAt(n % 58) + s; n = Math.floor(n / 58); }
+    return 'https://flic.kr/p/' + s;
+  }
+
+  // "Copy Flickr link": to the clipboard, saying so on the button for a moment.
+  // Where the browser will not allow that, the link is shown to copy by hand.
+  function copyLink(button) {
+    var url = button.getAttribute('data-copy-link');
+    var done = function () {
+      button.textContent = 'Link copied';
+      setTimeout(function () { button.textContent = 'Copy Flickr link'; }, 2000);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+    } else {
+      window.prompt('Copy this link:', url);
+    }
+  }
+
+  lightbox.addEventListener('lightbox:show', function (e) {
+    var id = e.detail.item.getAttribute('data-photo-id');
+    var p = id && findPhoto(id);
+    if (p) e.detail.setInfo(detailsHtml(p));
+  });
+
+  // An album or tag link in the panel leads elsewhere on this page. The
+  // viewer's own history entry becomes the new view's, so Back returns to
+  // where the photo was opened, and the viewer then closes without going
+  // back itself.
+  function leaveViewer(next) {
+    state = Object.assign({ q: '', tags: [], album: '', view: state.view, from: minYear, to: maxYear, sort: 'date-taken-desc', highlights: false }, next);
+    readUrlInputs();
+    writeUrl(false);
+    lightbox.querySelector('.lightbox-close').click();
+    render();
+    toTop();
+  }
 
   // I'm feeling lucky: a random photo from the index, opened full screen
-  // right where the visitor is, with "View album" under it to go see the rest.
-  // A copy of the button sits in the viewer's corner while a lucky photo is
-  // up, so the next one is a click away; it goes when the viewer closes.
+  // right where the visitor is, with its details and album beside it.
+  // A copy of the button sits in the viewer while a lucky photo is up, so
+  // the next one is a click away; it goes when the viewer closes.
   var luckyBox = document.createElement('div');
   luckyBox.hidden = true;
   document.body.appendChild(luckyBox);
-  var lightbox = $('lightbox');
   var luckyAgain = document.createElement('button');
   luckyAgain.type = 'button';
   luckyAgain.className = 'lightbox-lucky';
@@ -718,9 +942,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     luckyAgain.hidden = !on;
     lightbox.classList.toggle('lucky-open', on);
   }
-  new MutationObserver(function () {
-    if (lightbox.hidden) setLucky(false);
-  }).observe(lightbox, { attributes: true, attributeFilter: ['hidden'] });
+  lightbox.addEventListener('lightbox:close', function () { setLucky(false); });
   function feelLucky() {
     loadIndex().then(function (albums) {
       var all = [];
@@ -737,18 +959,27 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   luckyAgain.addEventListener('click', feelLucky);
 
   document.addEventListener('click', function (e) {
-    // "View album" under a full-screen photo. The viewer's own history entry
-    // becomes the album's, so Back from the album returns to where the photo
-    // was opened, and the viewer then closes without going back itself.
-    var toAlbum = e.target.closest('.lightbox-source');
-    if (toAlbum && lightboxAlbum && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+    // Sharing a photo from the details panel: its Flickr short link.
+    var copy = e.target.closest('[data-copy-link]');
+    if (copy) { copyLink(copy); return; }
+    var share = e.target.closest('[data-share-link]');
+    if (share) {
+      navigator.share({ title: share.getAttribute('data-share-title'), url: share.getAttribute('data-share-link') }).catch(function () {});
+      return;
+    }
+    // A decade above the albums: scroll down to its section.
+    var jumpTo = e.target.closest('[data-jump]');
+    if (jumpTo) {
+      var section = $('albums-' + jumpTo.getAttribute('data-jump'));
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    // An album or tag in the full-screen viewer's details panel.
+    var fromViewer = e.target.closest('[data-viewer-album], [data-viewer-tag]');
+    if (fromViewer && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
       e.preventDefault();
-      state = { q: '', tags: [], album: lightboxAlbum, view: state.view, from: minYear, to: maxYear, sort: 'date-taken-desc', highlights: false };
-      readUrlInputs();
-      writeUrl(false);
-      document.querySelector('#lightbox .lightbox-close').click();
-      render();
-      toTop();
+      var toAlbum = fromViewer.getAttribute('data-viewer-album');
+      leaveViewer(toAlbum ? { album: toAlbum } : { tags: [fromViewer.getAttribute('data-viewer-tag')], view: 'photos' });
       return;
     }
     // "Highlights" (or "View all"): every highlight as a scrolling grid.
