@@ -82,9 +82,13 @@ def load_me(path: Path = TOOL_DIR / "local.yml") -> str:
     return str(me)
 
 
-def open_store(tool_dir: Path = TOOL_DIR) -> "Store":
+def open_store(tool_dir: Path = TOOL_DIR, labels_dir: Path | None = None, me: str | None = None) -> "Store":
+    """The store for this machine. `labels_dir` and `me` override where labels
+    are kept and who is using the tool (for trying the tool out without
+    touching the real labels)."""
     tool_dir = Path(tool_dir)
-    return Store(tool_dir / "labels", load_people(tool_dir / "roles.yml"), load_me(tool_dir / "local.yml"))
+    return Store(Path(labels_dir) if labels_dir else tool_dir / "labels",
+                 load_people(tool_dir / "roles.yml"), me or load_me(tool_dir / "local.yml"))
 
 
 # ---------------------------------------------------------------------- files
@@ -300,6 +304,24 @@ class Store:
                  "submitted_at": None, "photos": {}, "albums": {}, "notes": {}}
         _write_json(self._batch_path(batch["id"]), batch)
         return batch
+
+    def my_drafts(self) -> list[dict]:
+        """This person's drafts, least recently changed first."""
+        mine = [b for b in self.batches() if b["author"] == self.me and b["status"] == "draft"]
+        return sorted(mine, key=lambda b: (b["updated_at"], b["created_at"], len(b["id"]), b["id"]))
+
+    def current_draft(self) -> dict | None:
+        """The draft new edits go into: whichever of this person's drafts
+        changed most recently. Reopening a batch, continuing one, or starting
+        a new one each changes it, so each makes it current. Nothing extra is
+        stored."""
+        drafts = self.my_drafts()
+        return drafts[-1] if drafts else None
+
+    def continue_editing(self, bid: str) -> dict:
+        """Make one of this person's drafts the one new edits go into."""
+        batch = self._own_draft(bid)
+        return self._save(batch)
 
     def _own(self, bid):
         self._require("label")
