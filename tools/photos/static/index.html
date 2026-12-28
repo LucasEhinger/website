@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MITOC photo labeling</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <h1>MITOC photo labeling</h1>
+    <p class="who" id="who"></p>
+    <p class="loaded" id="loaded"></p>
+    <button type="button" class="button" id="reload">Reload from Flickr</button>
+  </header>
+  <p class="problem" id="problem" role="alert" hidden></p>
+
+  <main class="layout">
+    <nav class="albums" aria-label="Albums">
+      <div class="album-search" role="search">
+        <label for="album-search" class="visually-hidden">Search albums</label>
+        <input type="search" id="album-search" placeholder="Search albums" autocomplete="off" spellcheck="false">
+        <p class="album-count" id="album-count" aria-live="polite"></p>
+      </div>
+      <ul id="album-list"><li class="hint">Loading albums from Flickr…</li></ul>
+    </nav>
+
+    <section class="table" aria-labelledby="album-title">
+      <div class="table-head">
+        <h2 id="album-title">Pick an album</h2>
+        <p class="album-facts" id="album-facts"></p>
+        <div class="filters" id="filters" role="group" aria-label="Show photos"></div>
+      </div>
+      <div class="grid" id="grid" role="listbox" aria-label="Photos" tabindex="0"></div>
+      <p class="hint" id="grid-empty" hidden></p>
+    </section>
+
+    <aside class="details" id="details" aria-label="Photo details">
+      <p class="hint">Select a photo to see what's known about it.</p>
+    </aside>
+  </main>
+
+  <div class="viewer" id="viewer" hidden>
+    <img id="viewer-img" alt="">
+    <button type="button" id="viewer-close">Close (Esc)</button>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

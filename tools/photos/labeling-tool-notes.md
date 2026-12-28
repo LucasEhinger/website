@@ -21,8 +21,15 @@ This document has two parts:
 
 ## What it is
 
-A small local web app. You run `python tools/photos/labeler.py` and open
-`localhost:5000`.
+A small local web app that only listens on your own computer. To run it:
+
+```
+pip install -r tools/photos/requirements.txt              # once
+cp tools/photos/local.example.yml tools/photos/local.yml  # once; set `me`
+python3 tools/photos/labeler.py                           # then open http://localhost:5055
+```
+
+(Not port 5000: macOS uses that for AirPlay.)
 
 ```
  browser (localhost)        Python server                 shared state
@@ -197,9 +204,17 @@ Choosing **other** opens a text box. The choice and the text are stored as two
 tags (`mitoc:acquired=other` and `mitoc:acquirednote="found at Camelot"`), so
 a value never has to hold a colon or be parsed apart.
 
-To check in phase 2: whether Flickr includes machine tags in the ordinary
-`tags` extra the photo page reads. If it does, the photo page needs a small
-change on `photo-viewer` to hide them, or they'll show up as tags.
+Checked in phase 2, on other people's public photos:
+
+- **Flickr includes machine tags in the ordinary tag list** the photo page
+  reads, lowercased with spaces removed (`mitoc:digitized=slidescan`). The
+  photo page needs a small change on `photo-viewer` to leave them out before
+  any are written, or they'll show up as tags.
+- **Album listings squash the text** (`mitoc:item=slidebox3sleeve14`). Choices
+  survive that, since their stored names are already lowercase letters and
+  digits. For a physical item or an "other" note, the tool also fetches the
+  photo's full info (`flickr.photos.getInfo`), which keeps the tags as typed,
+  and caches it until the photo next changes.
 
 ### Tags
 
@@ -244,8 +259,21 @@ LABEL                                         REVIEW (batch by lucas, 14 changes
 
 **Label**
 
-- Albums on the left, with a count of photos missing information; a filter for
-  missing fields and history values.
+- Albums on the left, each with the years its photos span and a count of
+  photos that need information, under a search box. Every word typed must
+  match the album's title, description, credit or years; a year finds any
+  album whose photos span it ("1994" finds 1992–1995). Press `/` to search,
+  Enter to open the first match, Escape to clear.
+- Filters above the photos for each kind of missing information.
+- **What counts as missing:** a title that's empty or just the album's title;
+  no date, or Flickr's "date unknown"; a description that's empty or just
+  repeats the title (the photo page hides those too); no credit on the photo
+  or its album; no tag from the Place group; no history. Title, date, description
+  and place make a photo "need info" (its red mark and its album's count).
+  Credit and history don't: a credit is often unknowable, and almost no photo
+  has history yet, so counting them would mark every photo. All six can be
+  filtered on. Most photos lack a place for now, since the Place group in
+  `_data/photos.yml` lists only Intervale and Camelot.
 - A thumbnail grid. Badges show what's missing (●), what you've drafted (✎),
   and what has a pending suggestion in someone else's batch (◆). Clicking a
   photo opens it large, since faces and signs in old scans need a close look.
@@ -283,9 +311,11 @@ until the trial run shows whether it's needed.
 
 ```
 tools/photos/
-  labeler.py                 run this (phase 2)
-  labeling/                  the code: fields.py (fields, values, Flickr
-                             formats), store.py (files, statuses, roles)
+  labeler.py                 run this: the web server
+  labeling/                  fields.py (fields, values, Flickr formats),
+                             store.py (files, statuses, roles),
+                             flickr.py (reading Flickr, what's missing)
+  static/                    the page: index.html, app.css, app.js
   tests/                     python -m pytest tools/photos
   walkthrough.py             a made-up label → review → apply cycle, printed step by step
   requirements.txt           pip install -r tools/photos/requirements.txt
@@ -396,8 +426,9 @@ first real test on one photo, check the result, and undo it.
 1. **Data and storage** (built 2026-12-28): the file formats, statuses, the
    pending-change index, person IDs on every write, with `pytest` tests. Add
    the gitignore entries.
-2. **Read-only browser**: Flask app, Flickr read cache, album list and photo
-   grid, missing-info badges. Check how Flickr returns machine tags.
+2. **Read-only browser** (built 2026-12-28): Flask app, Flickr read cache,
+   album list and photo grid, missing-info badges. Check how Flickr returns
+   machine tags.
 3. **Label mode**: edit panel, selecting several photos, drafts saved as you
    go, credit and history fields, tag entry with suggestions, album fields,
    pending badges, "My batches", the unpushed-changes note.
@@ -407,8 +438,9 @@ first real test on one photo, check the result, and undo it.
    other's. Fix what you trip over.
 6. **Apply mode**: dry run, conflict check, writes, apply record, undo script,
    tested against the stand-in for Flickr; write `APPLY_HANDOFF.md`.
-7. **Real test** on Lucas's machine, on one photo, then one album. If needed,
-   hide machine tags on the photo page (on `photo-viewer`).
+7. **Real test** on Lucas's machine, on one photo, then one album. Before
+   any history is written to Flickr, make the photo page leave out `mitoc:`
+   machine tags (a small change on `photo-viewer`; deferred until then).
 
 ---
 

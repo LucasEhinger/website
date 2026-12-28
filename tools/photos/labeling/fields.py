@@ -22,6 +22,7 @@ Values, by kind of field:
 from __future__ import annotations
 
 import datetime as dt
+import html
 import re
 
 PHOTO, ALBUM = "photo", "album"
@@ -97,6 +98,9 @@ CREDIT_TYPES = {"photo": "Photo by", "provided": "Provided by"}
 # The photo page's PHOTO_CREDIT pattern (_pages/about/photos.md), so the tool
 # reads a credit exactly as the page will show it.
 _CREDIT = re.compile(r"(?:^|\s)(Photos?:|Photos? by|Provided by)\s*([^\n]{1,80}?)\.?\s*$", re.I)
+# Its ALBUM_CREDIT pattern: an album's credit can be anywhere in its
+# description ("Provided by Joe Holmes. Ice climbing at Flume.").
+_ALBUM_CREDIT = re.compile(r"(Photos?:|Photos? by|Provided by)\s*([^.\n]{1,80})", re.I)
 CREDIT_NAME_MAX = 80
 
 
@@ -146,8 +150,8 @@ def check_value(target: str, field: str, value):
         if not isinstance(value, str):
             raise InvalidValue("description must be text")
         value = value.strip()
-        if split_credit(value)[1] is not None:
-            raise InvalidValue("the description ends with a credit line: put it in the credit field instead")
+        if split_credit(value, target)[1] is not None:
+            raise InvalidValue("the description has a credit line: put it in the credit field instead")
         return value
     if kind == "item":
         if value is None:
@@ -255,14 +259,29 @@ def check_tag(tag) -> str:
 
 # --------------------------------------------------------------------- credit
 
-def split_credit(description: str) -> tuple[str, dict | None]:
-    """A Flickr description as (body, credit): the credit line the photo page
-    would show, taken off the end."""
-    m = _CREDIT.search(description or "")
+def plain_text(description: str) -> str:
+    """A Flickr description as plain text. Flickr sends it as HTML: line
+    breaks as <br>, and & or quotes as &amp; or &quot;."""
+    text = re.sub(r"<br\s*/?>", "\n", description or "", flags=re.I)
+    return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
+
+
+def split_credit(description: str, target: str = PHOTO) -> tuple[str, dict | None]:
+    """A description as (body, credit), reading the credit as the photo page
+    does: for a photo, a credit line at the end; for an album, a credit
+    anywhere in it."""
+    text = (description or "").strip()
+    m = (_ALBUM_CREDIT if target == ALBUM else _CREDIT).search(text)
     if not m:
-        return (description or "").strip(), None
+        return text, None
     kind = "provided" if m.group(1).lower().startswith("provided") else "photo"
-    return description[:m.start()].strip(), {"type": kind, "name": m.group(2).strip()}
+    after = text[m.end():]
+    if target == ALBUM:
+        after = re.sub(r"^\s*\.", "", after)   # the period that ended the credit
+    else:
+        after = ""
+    body = (text[:m.start()].rstrip() + (" " if text[:m.start()].strip() and after.strip() else "") + after.strip()).strip()
+    return body, {"type": kind, "name": m.group(2).strip()}
 
 
 def credit_line(credit: dict) -> str:

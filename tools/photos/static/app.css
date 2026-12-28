@@ -1,0 +1,249 @@
+/* The photo labeling tool. Plain and dense: the photos carry the page; red
+   only ever means "missing", blue only ever means "selected". */
+
+:root {
+  --ink: #1f2a30;
+  --muted: #5f6b72;
+  --rule: #dde3e6;
+  --paper: #ffffff;
+  --side: #f5f7f8;
+  --well: #eef1f3;
+  --missing: #c22f28;
+  --select: #2455a3;
+  --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font: 14px/1.45 var(--font);
+  color: var(--ink);
+  background: var(--paper);
+}
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+.hint { color: var(--muted); padding: .75rem; margin: 0; }
+
+/* ------------------------------------------------------------------ header */
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .45rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.top h1 { font-size: 1rem; font-weight: 700; margin: 0; }
+.top p { margin: 0; color: var(--muted); font-size: .85rem; }
+.top .loaded { margin-left: auto; }
+.button {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: 6px;
+  padding: .25rem .7rem;
+  cursor: pointer;
+  font-size: .85rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.button { color: var(--ink); }
+.button:hover { border-color: var(--muted); }
+.button[disabled] { cursor: progress; color: var(--muted); }
+
+.problem {
+  margin: 0;
+  padding: .5rem 1rem;
+  background: #fbeceb;
+  color: #7d1d18;
+  border-bottom: 1px solid #efc9c6;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 16.5rem minmax(0, 1fr) 22rem;
+}
+.layout > * { min-height: 0; overflow-y: auto; }
+
+/* ------------------------------------------------------------------ albums */
+
+.albums { background: var(--side); border-right: 1px solid var(--rule); display: flex; flex-direction: column; }
+.album-search {
+  position: sticky;
+  top: 0;
+  padding: .6rem .6rem .4rem;
+  background: var(--side);
+  border-bottom: 1px solid var(--rule);
+}
+.album-search input {
+  width: 100%;
+  padding: .35rem .6rem;
+  border: 1px solid #cfd6da;
+  border-radius: 6px;
+  background: var(--paper);
+}
+.album-search input:focus { outline: 2px solid var(--select); outline-offset: 0; border-color: transparent; }
+.album-count { margin: .3rem .1rem 0; font-size: .78rem; color: var(--muted); }
+
+.albums ul { list-style: none; margin: 0; padding: .3rem; }
+.album {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  gap: 0 .6rem;
+  align-items: center;
+  width: 100%;
+  padding: .35rem .4rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.album:hover { background: #e9edef; }
+.album[aria-current="true"] { background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); }
+.album img { grid-row: span 2; width: 2.25rem; height: 2.25rem; border-radius: 4px; object-fit: cover; background: var(--well); }
+.album .name { font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album .name.untitled { font-weight: 500; font-style: italic; color: var(--muted); }
+.album .counts { font-size: .78rem; color: var(--muted); }
+.need { color: var(--missing); }
+
+/* ------------------------------------------------------------------ photos */
+
+.table { background: var(--well); display: flex; flex-direction: column; }
+.table-head { padding: .8rem 1rem .3rem; }
+.table-head h2 { margin: 0; font-size: 1.2rem; line-height: 1.25; }
+.table-head h2.untitled { font-style: italic; color: var(--muted); }
+.album-facts { margin: .15rem 0 .6rem; color: var(--muted); font-size: .85rem; max-width: 75ch; }
+.album-facts a { color: inherit; }
+
+.filters { display: flex; flex-wrap: wrap; gap: .3rem; }
+.filters button {
+  border: 1px solid #cfd6da;
+  background: var(--paper);
+  border-radius: 999px;
+  padding: .08rem .6rem;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.filters button[disabled] { opacity: .4; cursor: default; }
+.filters .n { font-variant-numeric: tabular-nums; opacity: .7; margin-left: .3rem; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: .75rem;
+  padding: .75rem 1rem 2rem;
+  align-content: start;
+}
+.grid:focus-visible { outline-offset: -2px; }
+
+.photo { position: relative; cursor: pointer; border-radius: 6px; }
+.photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #d5dbdf;
+}
+.photo .caption {
+  display: block;
+  margin-top: .2rem;
+  font-size: .75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photo[aria-selected="true"] { outline: 3px solid var(--select); outline-offset: 3px; }
+.photo[aria-selected="true"] .caption { color: var(--ink); }
+
+/* How many things a photo is missing. */
+.badge {
+  position: absolute;
+  top: .3rem;
+  right: .3rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 .3rem;
+  border-radius: 999px;
+  background: var(--missing);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+/* ----------------------------------------------------------------- details */
+
+.details { border-left: 1px solid var(--rule); padding: .9rem 1rem 2rem; }
+.details .preview { display: block; width: 100%; padding: 0; border: 0; background: var(--well); cursor: zoom-in; border-radius: 6px; overflow: hidden; }
+.details .preview img { display: block; width: 100%; max-height: 20rem; object-fit: contain; }
+.details h2 { font-size: 1.05rem; line-height: 1.3; margin: .75rem 0 .15rem; }
+.details h2.untitled { font-style: italic; color: var(--muted); }
+.needs { margin: 0 0 .4rem; color: var(--missing); font-size: .85rem; }
+.facts { margin: 0; display: grid; grid-template-columns: 8.25rem 1fr; gap: .45rem .75rem; }
+.facts dt { font-size: .8rem; color: var(--muted); padding-top: .08rem; }
+.facts dd { margin: 0; white-space: pre-line; min-width: 0; }
+.facts .none { color: var(--missing); }
+.facts .quiet { color: var(--muted); }
+.tag-row { display: flex; flex-wrap: wrap; gap: .25rem; align-items: baseline; }
+.tag-row + .tag-row { margin-top: .25rem; }
+.tag-row .group { color: var(--muted); font-size: .78rem; margin-right: .1rem; }
+.tag { background: var(--side); border: 1px solid var(--rule); border-radius: 4px; padding: 0 .35rem; font-size: .82rem; }
+.section-head { font-size: .85rem; font-weight: 600; margin: 1.1rem 0 .5rem; padding-top: .8rem; border-top: 1px solid var(--rule); }
+.details .actions { margin: 1.1rem 0 0; }
+.keys { margin-top: 1.25rem; color: var(--muted); font-size: .78rem; }
+kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3rem; background: var(--paper); }
+
+/* ------------------------------------------------------------ full screen */
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 18, 20, .94);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+.viewer[hidden] { display: none; }
+.viewer img { max-width: 96vw; max-height: 92vh; }
+.viewer button {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 6px;
+  padding: .3rem .8rem;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ small screens */
+
+@media (max-width: 960px) {
+  body { height: auto; }
+  .layout { display: block; }
+  .layout > * { overflow: visible; }
+  .albums { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 45vh; overflow-y: auto; }
+  .details { border-left: 0; border-top: 1px solid var(--rule); }
+  .top { flex-wrap: wrap; }
+}

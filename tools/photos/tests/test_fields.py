@@ -126,3 +126,17 @@ def test_tags():
     for bad in ("!!!", "mitoc:item=x", 'say "hi"', 3):
         with pytest.raises(InvalidValue):
             F.check_tag(bad)
+
+
+@pytest.mark.parametrize("desc,body,credit", [
+    ("Provided by Joe Holmes. MITOC ice climbing at Flume Gorge.", "MITOC ice climbing at Flume Gorge.", {"type": "provided", "name": "Joe Holmes"}),
+    ("Camelot. Photos by Jane Doe. Spring.", "Camelot. Spring.", {"type": "photo", "name": "Jane Doe"}),
+    ("Winter School 2026.", "Winter School 2026.", None),
+])
+def test_album_credits_can_be_anywhere(desc, body, credit):
+    assert F.split_credit(desc, "album") == (body, credit)
+    assert F.split_credit(F.join_credit(body, credit), "album") == (body, credit)
+
+
+def test_plain_text():
+    assert F.plain_text("Inside &quot;the whale&quot;.<br/>Line &amp; more") == 'Inside "the whale".\nLine & more'
