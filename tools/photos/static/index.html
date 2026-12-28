@@ -6,17 +6,19 @@
   <title>MITOC photo labeling</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
   <header class="top">
     <h1>MITOC photo labeling</h1>
     <p class="who" id="who"></p>
+    <p class="gitnote" id="gitnote" hidden></p>
     <p class="loaded" id="loaded"></p>
     <button type="button" class="button" id="reload">Reload from Flickr</button>
   </header>
   <p class="problem" id="problem" role="alert" hidden></p>
+  <section class="batchbar" id="batchbar" aria-label="Your batches" hidden></section>
 
   <main class="layout">
     <nav class="albums" aria-label="Albums">
@@ -32,9 +34,14 @@
       <div class="table-head">
         <h2 id="album-title">Pick an album</h2>
         <p class="album-facts" id="album-facts"></p>
+        <div class="album-tools" id="album-tools" hidden>
+          <button type="button" class="button" id="album-edit-toggle" aria-expanded="false" aria-controls="album-edit">Edit album</button>
+        </div>
+        <div class="album-edit" id="album-edit" hidden></div>
         <div class="filters" id="filters" role="group" aria-label="Show photos"></div>
+        <div class="selbar" id="selbar" hidden></div>
       </div>
-      <div class="grid" id="grid" role="listbox" aria-label="Photos" tabindex="0"></div>
+      <div class="grid" id="grid" role="listbox" aria-multiselectable="true" aria-label="Photos" tabindex="0"></div>
       <p class="hint" id="grid-empty" hidden></p>
     </section>
 
@@ -47,6 +54,9 @@
     <img id="viewer-img" alt="">
     <button type="button" id="viewer-close">Close (Esc)</button>
   </div>
+
+  <datalist id="tag-suggest"></datalist>
+  <datalist id="credit-names"></datalist>
 
   <script src="/static/app.js"></script>
 </body>
