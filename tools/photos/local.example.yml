@@ -1,0 +1,3 @@
+# Copy this file to local.yml (which git ignores) and set who you are.
+# `me` must be one of the IDs in roles.yml.
+me: cfolinus

@@ -1,0 +1,16 @@
+# Who can use the photo labeling tool, and what each person can do.
+#
+#   label   suggest changes to photos and albums
+#   review  approve, edit, reject or send back suggestions (own ones too)
+#   apply   write approved changes to Flickr (needs the club's Flickr secret)
+#
+# Each person's ID is their GitHub username in lowercase. It's used in file
+# names under labels/, so don't change it once they've saved anything.
+
+people:
+  cfolinus:
+    name: cfolinus
+    roles: [label, review]
+  lucasehinger:
+    name: lucasehinger
+    roles: [label, review, apply]

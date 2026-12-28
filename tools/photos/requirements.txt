@@ -1,0 +1,4 @@
+# The photo labeling tool. Install with: pip install -r tools/photos/requirements.txt
+flask>=2.2
+pyyaml>=6
+pytest>=7

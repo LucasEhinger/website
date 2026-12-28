@@ -155,9 +155,10 @@ Photos can't be moved between albums in the tool.
 
 ### Albums
 
-Title, description, credit and history. An album's credit and history are
-defaults: "apply to album" copies them onto each photo, and each photo can
-then be changed (usually to fill in its own physical-item location).
+Title, description and credit. Albums can't have tags on Flickr, so an
+album's history is only a default in the tool: "apply to album" copies it (and
+the album's credit, if wanted) onto each photo, and each photo can then be
+changed, usually to fill in its own physical-item location.
 
 ### Credit
 
@@ -210,7 +211,9 @@ Adding a tag should be easy; grouping one should take deliberate effort.
   photo page keeps only letters and digits; see `normalizeTag`). A new tag
   appears on the site in the "More" row with no further step.
 - **Tags are suggested as additions or removals**, never as a full
-  replacement, so two people's suggestions don't overwrite each other.
+  replacement, so two people's suggestions don't overwrite each other. Each
+  tag added or removed is its own change, so a reviewer can approve one tag
+  and reject another.
 - **Grouping a tag** means editing `tag_groups` in `_data/photos.yml` by hand
   and committing it. Labelers can't create or assign groups, but they can
   attach a note ("suggest grouping under Place") that the reviewer sees.
@@ -280,15 +283,24 @@ until the trial run shows whether it's needed.
 
 ```
 tools/photos/
-  labeler.py                 run this
+  labeler.py                 run this (phase 2)
+  labeling/                  the code: fields.py (fields, values, Flickr
+                             formats), store.py (files, statuses, roles)
+  tests/                     python -m pytest tools/photos
+  walkthrough.py             a made-up label → review → apply cycle, printed step by step
+  requirements.txt           pip install -r tools/photos/requirements.txt
   roles.yml                  who can label, review, apply (committed)
+  local.example.yml          copy to local.yml and set who you are
   local.yml                  who you are; applier's credential path (gitignored)
   .cache/                    Flickr read cache (gitignored)
   labels/
-    batches/<batch>.json     written only by the batch's author
+    batches/<batch>.json            written only by the batch's author
     reviews/<batch>.<person>.json   written only by that reviewer
-    applied/<batch>.json     written only by the applier
+    applied/<batch>.<person>.json   written only by that applier
 ```
+
+A person's ID is their GitHub username in lowercase (`cfolinus`,
+`lucasehinger`).
 
 **Each file has exactly one writer**, so the two of you never get a merge
 conflict in label data. When there are several review files for one batch,
@@ -303,14 +315,16 @@ A batch holds only changed fields, each with the value the labeler saw
 {
   "id": "cfolinus-20261228-1",
   "author": "cfolinus",
+  "label": "Unlabeled 3",
+  "status": "submitted",
   "revision": 1,
-  "submitted_at": "2026-12-28T20:00:00Z",
+  "submitted_at": "2026-12-28T20:00:00.000Z",
   "photos": {
     "54123456789": {
       "date_taken": { "from": null, "to": { "date": "1993-03", "granularity": 4 } },
-      "tags_add": ["camelot", "construction"],
       "credit": { "from": null, "to": { "type": "photo", "name": "Joe Holmes" } },
-      "history": { "digitized": { "from": null, "to": "slidescan" } }
+      "digitized": { "from": null, "to": { "choice": "slidescan", "note": "" } },
+      "tags_add": ["camelot", "construction"]
     }
   },
   "albums": {
@@ -318,14 +332,26 @@ A batch holds only changed fields, each with the value the labeler saw
       "title": { "from": "Unlabeled", "to": "Camelot construction, 1993" }
     }
   },
-  "notes": { "54123456789": "Suggest grouping 'construction' under Program?" }
+  "notes": { "photo/54123456789": "Suggest grouping 'construction' under Program?" }
 }
 ```
 
-A review file records a decision (approve, reject, edit with a new value, or
-send back), a note, and a time for each field, against a batch revision. An
-apply record lists each field written, its old and new value, and the time,
-or why it wasn't written (conflict, error).
+The author sets `status` to draft, submitted or withdrawn. `revision` counts
+submissions. Every other status (in review, changes requested, approved,
+applied, rejected) is worked out from the review and apply files.
+
+Review and apply files are lists of events that only grow. A review event is a
+decision on one change (approve, edit with a new value, reject, or send back
+with a note), or "request changes" for the whole batch. Each records the value
+it was about, so:
+
+- an approval stops counting if the labeler later changes that value, but
+  stays if they resubmit with the value unchanged;
+- "send back" and "request changes" count only until the batch is resubmitted.
+
+An apply event records a change written to Flickr (with its old and new
+value), or why it wasn't (conflict, error). A change's state is its latest
+event that still counts.
 
 ## Applying to Flickr
 
@@ -350,6 +376,15 @@ Flickr calls:
 - The photo page caches the album index in the browser, so applied changes
   appear once that cache expires.
 
+To settle in phase 6:
+
+- **Re-approving a conflict.** After a conflict, Flickr's value still won't
+  match what the labeler saw, so a plain check would flag it again. A
+  reviewer's approval after the conflict should accept the value Flickr had
+  at that point (the conflict event's `old`) as the new starting point.
+- **Undated photos.** Check that `setDates` clears Flickr's "date unknown"
+  flag, which the photo page reads (`datetakenunknown`).
+
 The apply mode is built and tested against a stand-in for Flickr that records
 the calls it would make. `tools/photos/APPLY_HANDOFF.md` (written in phase 6)
 tells Lucas, or a Claude session on his machine, how to set up OAuth, run the
@@ -358,8 +393,9 @@ first real test on one photo, check the result, and undo it.
 ## Build order
 
 0. ~~Create `photo-labels`~~ (done 2026-12-28) and settle this plan.
-1. **Data and storage**: the file formats, statuses, the pending-change index,
-   person IDs on every write, with `pytest` tests. Add the gitignore entries.
+1. **Data and storage** (built 2026-12-28): the file formats, statuses, the
+   pending-change index, person IDs on every write, with `pytest` tests. Add
+   the gitignore entries.
 2. **Read-only browser**: Flask app, Flickr read cache, album list and photo
    grid, missing-info badges. Check how Flickr returns machine tags.
 3. **Label mode**: edit panel, selecting several photos, drafts saved as you

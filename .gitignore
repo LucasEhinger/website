@@ -11,3 +11,11 @@ _bunkhouse_resources/
 
 # Local working notes (not part of the site)
 _notes/
+
+# Photo labeling tool (tools/photos): who you are, Flickr's read cache, and
+# half-written files left by a crash
+tools/photos/local.yml
+tools/photos/.cache/
+tools/photos/labels/**/.tmp-*
+__pycache__/
+.pytest_cache/
