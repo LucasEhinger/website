@@ -152,15 +152,18 @@
     var wasOpen = !box.hidden;
     items = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox="' + group + '"]'));
     opener = link;
+    // An entry of its own in the history, at the same address, so the
+    // browser's Back button (or a phone's back gesture) closes the viewer
+    // rather than leaving the page. Opening another photo while the viewer
+    // is up swaps the photo and keeps that one entry, as does opening on an
+    // entry that is already the viewer's (a reload, or Forward). It comes
+    // before the photo is shown, so a page that gives each photo an address
+    // (on lightbox:show) rewrites this entry rather than the one beneath.
+    if (!wasOpen && !(history.state && history.state.lightbox)) history.pushState({ lightbox: true }, '');
     box.hidden = false;
     document.body.style.overflow = 'hidden';
     show(items.indexOf(link));
     box.querySelector('.lightbox-close').focus();
-    // An entry of its own in the history, at the same address, so the
-    // browser's Back button (or a phone's back gesture) closes the viewer
-    // rather than leaving the page. Opening another photo while the viewer
-    // is up swaps the photo and keeps that one entry.
-    if (!wasOpen) history.pushState({ lightbox: true }, '');
   }
 
   // The x, Escape and a click beside the photo close it by going back over

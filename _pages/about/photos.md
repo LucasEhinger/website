@@ -101,6 +101,8 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   .photo-album-head .btn { margin-bottom: 10px; }
   .photo-album-head p { max-width: 760px; margin-bottom: 4px; }
   .photo-album-head .photo-tags { margin-bottom: 12px; }
+  .photo-copy-link { padding: 0; border: 0; background: none; color: #337ab7; }
+  .photo-copy-link:hover, .photo-copy-link:focus { color: #23527c; text-decoration: underline; }
   @media (max-width: 480px) {
     .photo-grid { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 5px; }
     .photo-tile figcaption { display: none; }
@@ -687,6 +689,12 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
       drawTags(state.album ? (albums.filter(function (a) { return a.id === state.album; })[0] || { photos: [] }).photos : all);
       var m = match(albums, textOrder);
       drawHist(m.hist);
+      // A photo link without its album: find the album.
+      if (pendingPhoto && !state.album && findPhoto(pendingPhoto)) {
+        state.album = findPhoto(pendingPhoto).album;
+        return render();
+      }
+      if (!state.album) pendingPhoto = '';
       if (mode === 'browse') return showBrowse(albums, all);
       if (mode === 'album') return showAlbum(albums, m);
       return showSearch(albums, m, textOrder);
@@ -706,10 +714,11 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
 
   function showAlbum(albums, m) {
     var a = albums.filter(function (x) { return x.id === state.album; })[0];
-    if (!a) { say('That album could not be found.'); grid.innerHTML = ''; more.hidden = true; return; }
+    if (!a) { pendingPhoto = ''; say('That album could not be found.'); grid.innerHTML = ''; more.hidden = true; return; }
     $('photo-album-title').textContent = a.title;
     $('photo-album-desc').innerHTML = escapeHtml(a.desc) + (a.desc ? ' ' : '') +
-      '<a href="' + escapeHtml(a.page) + '" target="_blank" rel="noopener">' + SOURCE_LABEL + '</a>';
+      '<a href="' + escapeHtml(a.page) + '" target="_blank" rel="noopener">' + SOURCE_LABEL + '</a>' +
+      ' &middot; <button type="button" class="photo-copy-link" data-copy-link="' + escapeHtml(location.origin + albumPath(a.id)) + '">Copy link</button>';
     // The album's own tags, counted over the photos still showing.
     $('photo-album-tags').innerHTML = tagPills(countTags(searching() ? m.photos : a.photos));
     // Album order unless asked otherwise, so a trip still reads in sequence.
@@ -718,6 +727,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
       ? (m.photos.length ? plural(m.photos.length, 'photo', 'photos') + ' of ' + a.photos.length + ' match' + (m.photos.length === 1 ? 'es.' : '.') : 'No photos in this album match.')
       : plural(a.photos.length, 'photo', 'photos'));
     showGrid(photos, 'album');
+    openPendingPhoto();
   }
 
   function showSearch(albums, m, textOrder) {
@@ -746,6 +756,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     state.to = Math.min(maxYear, +u.get('to') || maxYear);
     state.sort = u.get('sort') || 'date-taken-desc';
     state.highlights = u.get('highlights') === '1';
+    pendingPhoto = u.get('photo') || '';
     readUrlInputs();
   }
 
@@ -875,28 +886,26 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
         (p.original ? '<a href="' + escapeHtml(p.original) + '" target="_blank" rel="noopener">Full size' +
                       (p.ow && p.oh ? ' (' + p.ow + ' &times; ' + p.oh + ')' : '') + ' &#8599;</a>' : '') +
         '<div class="lbi-share">' +
-          '<button type="button" data-copy-link="' + escapeHtml(shortLink(p.id)) + '">Copy Flickr link</button>' +
-          (navigator.share ? '<button type="button" data-share-link="' + escapeHtml(shortLink(p.id)) + '" data-share-title="' +
+          '<button type="button" data-copy-link="' + escapeHtml(photoLink(p, album)) + '">Copy link</button>' +
+          (navigator.share ? '<button type="button" data-share-link="' + escapeHtml(photoLink(p, album)) + '" data-share-title="' +
                              escapeHtml(p.title || (album && album.title) || 'MITOC photo') + '">Share&hellip;</button>' : '') +
         '</div></div>';
   }
 
-  // Flickr's short link for a photo, flic.kr/p/ and the photo's id in base 58.
-  var BASE58 = '123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
-  function shortLink(id) {
-    var n = Number(id), s = '';
-    if (!(n > 0) || n > Number.MAX_SAFE_INTEGER) return 'https://www.flickr.com/photos/' + USER + '/' + id;
-    while (n > 0) { s = BASE58.charAt(n % 58) + s; n = Math.floor(n / 58); }
-    return 'https://flic.kr/p/' + s;
-  }
+  // Links to this page: an album (?album=) or one photo in it (&photo=).
+  // A photo's link always names an album, wherever it was opened, so it
+  // opens with that album behind it.
+  function albumPath(albumId) { return location.pathname + '?album=' + encodeURIComponent(albumId); }
+  function photoPath(p, album) { return albumPath(album ? album.id : p.album) + '&photo=' + encodeURIComponent(p.id); }
+  function photoLink(p, album) { return location.origin + photoPath(p, album); }
 
-  // "Copy Flickr link": to the clipboard, saying so on the button for a moment.
+  // "Copy link": to the clipboard, saying so on the button for a moment.
   // Where the browser will not allow that, the link is shown to copy by hand.
   function copyLink(button) {
     var url = button.getAttribute('data-copy-link');
     var done = function () {
       button.textContent = 'Link copied';
-      setTimeout(function () { button.textContent = 'Copy Flickr link'; }, 2000);
+      setTimeout(function () { button.textContent = 'Copy link'; }, 2000);
     };
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
@@ -905,11 +914,41 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     }
   }
 
+  // The photo showing in the viewer, preferring the open album's copy of
+  // one that is in more than one album.
+  function viewerPhoto(id) {
+    var open = state.album && findAlbum(state.album);
+    var here = open && open.photos.filter(function (p) { return p.id === id; })[0];
+    return here || findPhoto(id);
+  }
+
   lightbox.addEventListener('lightbox:show', function (e) {
     var id = e.detail.item.getAttribute('data-photo-id');
-    var p = id && findPhoto(id);
-    if (p) e.detail.setInfo(detailsHtml(p));
+    var p = id && viewerPhoto(id);
+    if (!p) return;
+    e.detail.setInfo(detailsHtml(p));
+    // The address bar names the photo while it is up, so it can be copied
+    // from there too. Only the viewer's own history entry is rewritten, so
+    // closing it goes back to the address from before.
+    if (history.state && history.state.lightbox) history.replaceState(history.state, '', photoPath(p));
   });
+
+  // A link to one photo (&photo= in the address) opens its album, then the
+  // photo full screen. The address beneath the viewer drops the photo, so
+  // closing it leaves the album showing.
+  var pendingPhoto = '';
+  function openPendingPhoto() {
+    var id = pendingPhoto;
+    pendingPhoto = '';
+    if (!id) return;
+    if (!(history.state && history.state.lightbox)) writeUrl(false);
+    var find = function () { return grid.querySelector('[data-photo-id="' + CSS.escape(id) + '"]'); };
+    while (!find() && gridShown < gridPhotos.length) growGrid();
+    var link = find();
+    if (!link) { say('That photo could not be found.'); return; }
+    link.scrollIntoView({ block: 'center' });
+    link.click();
+  }
 
   // An album or tag link in the panel leads elsewhere on this page. The
   // viewer's own history entry becomes the new view's, so Back returns to
@@ -959,7 +998,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   luckyAgain.addEventListener('click', feelLucky);
 
   document.addEventListener('click', function (e) {
-    // Sharing a photo from the details panel: its Flickr short link.
+    // Copying or sharing a link to a photo (details panel) or an album (its header).
     var copy = e.target.closest('[data-copy-link]');
     if (copy) { copyLink(copy); return; }
     var share = e.target.closest('[data-share-link]');
