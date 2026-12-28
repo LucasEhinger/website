@@ -21,6 +21,7 @@
     albumEditing: false,   // the album's edit panel is open
     fetchedAt: null,  // when the album list was read from Flickr
     albumQuery: '',   // what's typed in the album search
+    batchListOpen: false,   // "My batches" is open
     session: null,    // who is using the tool and what they can do
     label: { current: null, batches: [], changes: [], notes: {}, others: {} },
     byKey: {},        // my changes, by change key
@@ -60,6 +61,14 @@
   }
 
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
+
+  // "Loaded from Flickr … ago" lives in the Reload button's tooltip and its
+  // screen-reader description, to keep the header to one line.
+  function showLoaded() {
+    const text = ago(state.fetchedAt);
+    $('loaded').textContent = text;
+    $('reload').title = text;
+  }
 
   function ago(seconds) {
     if (!seconds) return '';
@@ -291,9 +300,8 @@
     if (!canLabel()) { bar.hidden = true; return; }
     bar.hidden = false;
     const n = state.selection.size, shown = visiblePhotos().length;
-    bar.innerHTML = '<span class="hint-line"><strong>Select several:</strong> shift-click a photo for a range, ' +
-      '⌘/Ctrl-click (or tick the box on a photo) to add or remove one.</span>' +
-      '<button type="button" class="button" data-sel="all">Select all ' + shown + ' shown</button>' +
+    // How to select several is in the shortcuts under the details panel.
+    bar.innerHTML = '<button type="button" class="button" data-sel="all" title="Shift-click a photo for a range; ⌘/Ctrl-click or tick its box to add or remove one">Select all ' + shown + ' shown</button>' +
       (n ? '<button type="button" class="button" data-sel="clear">Clear (' + n + ' selected)</button>' : '');
   }
 
@@ -306,9 +314,8 @@
       box.innerHTML = '<p class="hint">Select a photo to see what\'s known about it.</p>' + keysHelp();
       return;
     }
-    if (canLabel()) { box.innerHTML = editHtml(ps); updateStatuses(); drawChips(); return; }
+    if (canLabel()) { box.innerHTML = editHtml(ps); box.querySelectorAll('[data-grow]').forEach(grow); updateStatuses(); drawChips(); return; }
     const none = '<span class="none">Missing</span>';
-    const miss = p.missing.map((m) => state.config.missing[m].toLowerCase());
     const rows = [];
     rows.push(['Date', p.date_taken ? esc(dateText(p.date_taken)) : none]);
     rows.push(['Description', p.description ? esc(p.description) : none]);
@@ -325,16 +332,24 @@
     });
     hist.push(['Physical item', p.history.item ? esc(p.history.item) : '<span class="quiet">Not recorded</span>']);
 
-    box.innerHTML =
-      '<button type="button" class="preview" id="preview" aria-label="Show larger">' +
-        '<img src="' + esc(p.medium) + '" alt=""></button>' +
+    box.innerHTML = photoHead(p) +
       '<h2' + (p.title ? '' : ' class="untitled"') + '>' + esc(p.title || 'No title') + '</h2>' +
-      (miss.length ? '<p class="needs">Missing: ' + esc(miss.join(', ')) + '</p>' : '') +
       '<dl class="facts">' + rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl>' +
       '<h3 class="section-head">Where it came from</h3>' +
       '<dl class="facts">' + hist.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>' +
       '<p class="actions"><a class="button" href="' + esc(p.flickr_url) + '" target="_blank" rel="noopener">Open on Flickr</a></p>' +
       keysHelp();
+  }
+
+  // The top of the details panel: the photo, where it is among those shown and
+  // what it's missing. It stays in view while the fields below scroll.
+  function photoHead(p) {
+    const photos = visiblePhotos(), i = photos.findIndex((x) => x.id === p.id);
+    const miss = p.missing.map((m) => state.config.missing[m].toLowerCase());
+    return '<div class="photo-head">' +
+      '<button type="button" class="preview" id="preview" aria-label="Show larger" title="Show larger (Enter)"><img src="' + esc(p.medium) + '" alt=""></button>' +
+      '<p class="head-line">' + (i >= 0 ? '<span>Photo ' + (i + 1) + ' of ' + photos.length + '</span>' : '') +
+        (miss.length ? '<span class="needs">Missing: ' + esc(miss.join(', ')) + '</span>' : '') + '</p></div>';
   }
 
   function tagsHtml(p) {
@@ -352,7 +367,8 @@
   }
 
   function keysHelp() {
-    return '<p class="keys"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move between photos (hold <kbd>Shift</kbd> to select a range), ' +
+    return '<p class="keys">' + (canLabel() ? 'To select several, shift-click a photo for a range, or ⌘/Ctrl-click (or tick the box on a photo) to add or remove one. ' : '') +
+      '<kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move between photos (hold <kbd>Shift</kbd> to select a range), ' +
       '<kbd>⌘/Ctrl</kbd>+<kbd>A</kbd> selects all shown, <kbd>Esc</kbd> clears the selection, ' +
       '<kbd>Enter</kbd> shows one larger, <kbd>N</kbd> jumps to the next photo that needs info, ' +
       '<kbd>/</kbd> searches albums.</p>';
@@ -495,7 +511,6 @@
     const mixedOpt = '<option value="__mixed" selected disabled hidden>Mixed</option>';
     const textValue = (v) => (mixed(v) ? '' : esc(v || ''));
     const mixedHint = (v) => (mixed(v) ? ' placeholder="Mixed values"' : '');
-    const miss = multi ? [] : p.missing.map((m) => state.config.missing[m].toLowerCase());
     const cur = state.label.batches.find((b) => b.id === state.label.current);
 
     const d = val('date_taken');
@@ -511,21 +526,22 @@
         esc(!mixed(v) && v ? v.note : '') + '"' + (!mixed(v) && v && v.choice === 'other' ? '' : ' hidden') + '></div>');
     }).join('');
 
+    // One row of thumbnails fits the panel; the rest are counted.
+    const STRIP = 6;
     const head = multi
-      ? '<div class="multihead"><p><strong>' + ps.length + ' photos selected.</strong> ' +
+      ? '<div class="photo-head multihead"><p><strong>' + ps.length + ' photos selected.</strong> ' +
         '<button type="button" class="link" data-sel="clear">Clear selection</button></p>' +
-        '<div class="strip">' + ps.slice(0, 10).map((x) => '<img src="' + esc(x.thumb) + '" alt="">').join('') +
-        (ps.length > 10 ? '<span class="quiet">+' + (ps.length - 10) + '</span>' : '') + '</div>' +
-        '<p class="quiet">What you change here changes all of them. “Mixed” means they differ; leave a field alone to keep each photo\'s own value.</p></div>'
-      : '<button type="button" class="preview" id="preview" aria-label="Show larger"><img src="' + esc(p.medium) + '" alt=""></button>';
+        '<div class="strip">' + ps.slice(0, STRIP).map((x) => '<img src="' + esc(x.thumb) + '" alt="">').join('') +
+        (ps.length > STRIP ? '<span class="quiet">+' + (ps.length - STRIP) + '</span>' : '') + '</div></div>' +
+        '<p class="quiet multinote">What you change here changes all of them. “Mixed” means they differ; leave a field alone to keep each photo\'s own value.</p>'
+      : photoHead(p);
 
     return head +
       '<p class="draftnote">' + (cur ? 'Edits go into <strong>' + esc(cur.label || cur.id) + '</strong>.'
         : 'Your first edit starts a new draft, named after the album.') + '</p>' +
-      (miss.length ? '<p class="needs">Missing: ' + esc(miss.join(', ')) + '</p>' : '') +
       '<h3 class="group">What it shows</h3>' +
       field('Title', 'title', '<input type="text" data-edit="text" aria-label="Title" value="' + textValue(val('title')) + '"' + mixedHint(val('title')) + '>') +
-      field('Description', 'description', '<textarea rows="4" data-edit="text" aria-label="Description"' + mixedHint(val('description')) + '>' + textValue(val('description')) + '</textarea>') +
+      field('Description', 'description', '<textarea rows="2" data-edit="text" data-grow aria-label="Description"' + mixedHint(val('description')) + '>' + textValue(val('description')) + '</textarea>') +
       '<div class="field"><span class="lbl">Tags' + (multi ? ' (a count like 2/5 means only some have it)' : '') + '</span><div class="chips" id="chips"></div>' +
         '<div class="tag-add"><input type="text" id="tag-input" list="tag-suggest" placeholder="' + (multi ? 'Add a tag to all' : 'Add a tag') + '" aria-label="Add a tag" autocomplete="off">' +
         '<button type="button" class="button" id="tag-add">Add</button></div>' +
@@ -542,9 +558,10 @@
         opts(Object.entries(state.config.credit_types), !mixed(c) && c && c.type) + '</select>' +
         '<input type="text" data-edit="credit" data-part="name" list="credit-names" aria-label="Credit name" placeholder="' + (mixed(c) ? 'Mixed' : 'Name') + '" value="' +
         esc(!mixed(c) && c ? c.name : '') + '"' + (!mixed(c) && c ? '' : ' disabled') + '></div>') +
-      history +
+      // Labels beside their controls: short choices, so one line each.
+      '<div class="inline-fields">' + history +
       field('Physical item', 'item', '<input type="text" data-edit="text" aria-label="Physical item" placeholder="' + (mixed(val('item')) ? 'Mixed values' : 'Slide box 3, sleeve 14') + '" value="' +
-        textValue(val('item')) + '">') +
+        textValue(val('item')) + '">') + '</div>' +
       (multi ? '' :
         '<h3 class="group">For reviewers</h3>' +
         '<div class="field" data-field="note"><textarea rows="2" data-edit="note" aria-label="Note to reviewers" placeholder="e.g. Suggest grouping “construction” under Program?">' +
@@ -587,6 +604,12 @@
     const elsewhere = total === 1 ? state.label.changes.filter((c) => c.target === 'photo' && c.id === ps[0].id && c.field.startsWith('tags_') && !inDraft(c)) : [];
     $('tag-note').textContent = elsewhere.length ? 'In other batches of yours: ' +
       elsewhere.map((c) => (c.field === 'tags_add' ? '+' + c.to : '−' + c.from) + ' (' + batchName(c.batch) + ')').join(', ') : '';
+  }
+
+  // A text box that starts small and grows with what's in it, up to a limit.
+  function grow(t) {
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight + 2, 200) + 'px';   // + its borders
   }
 
   function fillSuggestions() {
@@ -699,11 +722,11 @@
     return where + ', ' + what;
   }
 
+  // The batch you're editing sits in the header; "My batches" opens the full
+  // list in a bar below it.
   function drawBatchBar() {
-    const bar = $('batchbar');
-    if (!canLabel()) { bar.hidden = true; return; }
-    bar.hidden = false;
-    const open = !!($('batch-list') && $('batch-list').open);
+    const bar = $('batchbar'), now = $('batch-now');
+    if (!canLabel()) { bar.hidden = true; now.hidden = true; return; }
     const openChanges = new Set(Array.from(bar.querySelectorAll('details.changes[open]')).map((d) => d.dataset.batch));
     const L = state.label, cur = L.batches.find((b) => b.id === L.current);
     const btn = (b, what, text) => '<button type="button" class="button" data-batch="' + esc(b.id) + '" data-do="' + what + '">' + text + '</button>';
@@ -725,19 +748,27 @@
           chs.map((c) => '<li>' + esc(describeChange(c)) + (reviewed ? ' <span class="chip state-' + esc(c.state) + '">' + esc(STATE_WORDS[c.state] || c.state) + '</span>' : '') + '</li>').join('') +
           '</ul></details>' : '') + '</li>';
     };
-    bar.innerHTML = '<div class="current">' + (cur
-        ? '<span>Editing batch <strong>' + esc(cur.label || cur.id) + '</strong></span><span class="quiet">' + plural(cur.count, 'change') + '</span>' +
-          '<span class="actions-row">' + (cur.count ? btn(cur, 'submit', 'Submit for review') : '') + '<button type="button" class="button" data-do="new">Start a new batch</button></span>'
-        : '<span class="quiet">No draft yet. Your first edit starts one, named after the album.</span>' +
-          '<span class="actions-row"><button type="button" class="button" data-do="new">Start a new batch</button></span>') +
-      '</div>' +
-      (L.batches.length ? '<details id="batch-list"' + (open ? ' open' : '') + '><summary>My batches (' + L.batches.length + ')</summary><ul>' +
-        L.batches.map(line).join('') + '</ul></details>' : '');
+    const name = cur ? esc(cur.label || cur.id) : '';
+    now.hidden = false;
+    // The batch's name is the button that opens the list of all your batches.
+    const list = (inner, title) => '<button type="button" class="button batch-pick" data-do="list" aria-controls="batchbar" aria-expanded="' +
+      state.batchListOpen + '" title="' + title + '">' + inner + '<span aria-hidden="true">▾</span></button>';
+    const all = 'Show all your batches (' + L.batches.length + ')';
+    now.innerHTML = (cur
+        ? '<span class="quiet">Editing</span>' +
+          list('<strong>' + name + '</strong><span class="quiet">' + plural(cur.count, 'change') + '</span>', name + '. ' + all) +
+          (cur.count ? btn(cur, 'submit', 'Submit for review') : '')
+        : '<span class="quiet nodraft">No draft yet. Your first edit starts one, named after the album.</span>' +
+          (L.batches.length ? list('My batches (' + L.batches.length + ')', all) : '')) +
+      '<button type="button" class="button" data-do="new">Start a new batch</button>';
+    bar.hidden = !(state.batchListOpen && L.batches.length);
+    bar.innerHTML = L.batches.length ? '<ul>' + L.batches.map(line).join('') + '</ul>' : '';
   }
 
   function batchAction(bid, what) {
     const b = state.label.batches.find((x) => x.id === bid);
     let request;
+    if (what === 'list') { state.batchListOpen = !state.batchListOpen; drawBatchBar(); return; }
     if (what === 'new') {
       const name = prompt('Name the new batch', state.album ? state.album.title : '');
       if (name === null) return;
@@ -839,11 +870,19 @@
     clearTimeout(gitTimer);
     gitTimer = setTimeout(() => {
       api('/api/git-status').then((g) => {
-        const el = $('gitnote'), parts = [];
-        if (g.available && g.changed) parts.push(plural(g.changed, 'batch', 'batches') + ' changed since your last commit');
-        if (g.available && g.ahead) parts.push(g.branch + ' is ' + plural(g.ahead, 'commit') + ' ahead of ' + g.upstream);
-        el.textContent = parts.join('; ');
-        el.hidden = !parts.length;
+        // Short in the header; the full sentence is in the tooltip.
+        const el = $('gitnote'), short = [], full = [];
+        if (g.available && g.changed) {
+          short.push('not committed');
+          full.push(plural(g.changed, 'batch', 'batches') + ' changed since your last commit');
+        }
+        if (g.available && g.ahead) {
+          short.push('not pushed');
+          full.push(g.branch + ' is ' + plural(g.ahead, 'commit') + ' ahead of ' + g.upstream);
+        }
+        el.textContent = short.join(', ').replace(/^n/, 'N');
+        el.title = full.join('; ');
+        el.hidden = !short.length;
       }).catch(() => { $('gitnote').hidden = true; });
     }, 700);
   }
@@ -970,6 +1009,7 @@
     if (e.target.id === 'tag-input' && e.key === 'Enter') { addTag(); e.preventDefault(); }
   });
   $('details').addEventListener('input', (e) => {
+    if (e.target.hasAttribute('data-grow')) grow(e.target);
     if (e.target.id !== 'tag-input') return;
     const typed = e.target.value.trim(), norm = normTag(typed);
     $('tag-note').textContent = norm && norm !== typed ? 'Kept as “' + norm + '”: the site ignores spaces, capitals and punctuation in tags.' : '';
@@ -980,10 +1020,12 @@
     if (b.dataset.sel === 'all') selectAll();
     else select(null);
   });
-  $('batchbar').addEventListener('click', (e) => {
+  const onBatchClick = (e) => {
     const b = e.target.closest('[data-do]');
     if (b) batchAction(b.dataset.batch, b.dataset.do);
-  });
+  };
+  $('batchbar').addEventListener('click', onBatchClick);
+  $('batch-now').addEventListener('click', onBatchClick);
   $('album-edit-toggle').addEventListener('click', () => { state.albumEditing = !state.albumEditing; drawAlbumEdit(); });
   $('album-edit').addEventListener('change', (e) => {
     const t = e.target;
@@ -1013,7 +1055,7 @@
     return api('/api/albums' + (refresh ? '?refresh=1' : '')).then((data) => {
       state.albums = data.albums;
       state.fetchedAt = data.fetched_at;
-      $('loaded').textContent = ago(data.fetched_at);
+      showLoaded();
       drawAlbums();
       showProblem(null);
     }).catch(showProblem);
@@ -1029,7 +1071,8 @@
     drawBatchBar();
     refreshGit();
     const roles = { label: 'label', review: 'review', apply: 'apply to Flickr' };
-    $('who').textContent = session.name + ' can ' +
+    $('who').textContent = session.name;
+    $('who').title = session.name + ' can ' +
       session.roles.map((r) => roles[r]).join(', ').replace(/, ([^,]*)$/, ' and $1');
     return loadAlbums(false);
   }).then(() => {
@@ -1039,5 +1082,11 @@
   }).catch(showProblem);
 
   // Keep "Loaded … ago" current.
-  setInterval(() => { $('loaded').textContent = ago(state.fetchedAt); }, 60e3);
+  setInterval(showLoaded, 60e3);
+
+  // The sticky toolbar's height, for the grid's scroll padding (see app.css).
+  const toolbar = document.querySelector('.toolbar');
+  new ResizeObserver(() => {
+    document.querySelector('.table').style.setProperty('--toolbar-h', toolbar.offsetHeight + 'px');
+  }).observe(toolbar);
 })();

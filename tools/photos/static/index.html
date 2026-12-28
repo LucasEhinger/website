@@ -12,10 +12,11 @@
 <body>
   <header class="top">
     <h1>MITOC photo labeling</h1>
-    <p class="who" id="who"></p>
+    <div class="batch-now" id="batch-now" hidden></div>
     <p class="gitnote" id="gitnote" hidden></p>
-    <p class="loaded" id="loaded"></p>
-    <button type="button" class="button" id="reload">Reload from Flickr</button>
+    <p class="who" id="who"></p>
+    <button type="button" class="button" id="reload" aria-describedby="loaded">Reload from Flickr</button>
+    <span class="visually-hidden" id="loaded"></span>
   </header>
   <p class="problem" id="problem" role="alert" hidden></p>
   <section class="batchbar" id="batchbar" aria-label="Your batches" hidden></section>
@@ -32,12 +33,17 @@
 
     <section class="table" aria-labelledby="album-title">
       <div class="table-head">
-        <h2 id="album-title">Pick an album</h2>
-        <p class="album-facts" id="album-facts"></p>
-        <div class="album-tools" id="album-tools" hidden>
-          <button type="button" class="button" id="album-edit-toggle" aria-expanded="false" aria-controls="album-edit">Edit album</button>
+        <div class="title-row">
+          <h2 id="album-title">Pick an album</h2>
+          <div class="album-tools" id="album-tools" hidden>
+            <button type="button" class="button" id="album-edit-toggle" aria-expanded="false" aria-controls="album-edit">Edit album</button>
+          </div>
         </div>
+        <p class="album-facts" id="album-facts"></p>
         <div class="album-edit" id="album-edit" hidden></div>
+      </div>
+      <!-- Stays at the top of the photos as they scroll. -->
+      <div class="toolbar">
         <div class="filters" id="filters" role="group" aria-label="Show photos"></div>
         <div class="selbar" id="selbar" hidden></div>
       </div>

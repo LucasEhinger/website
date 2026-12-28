@@ -40,16 +40,33 @@ button, input { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------------ header */
 
+/* One row: the title, the batch you're editing (which takes the spare room),
+   then git, who you are and Reload. It wraps only on narrow windows. */
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: .35rem 1rem;
   padding: .45rem 1rem;
   border-bottom: 1px solid var(--rule);
 }
-.top h1 { font: 800 1.15rem/1.2 var(--title); letter-spacing: -.01em; margin: 0; }
-.top p { margin: 0; color: var(--muted); font-size: .85rem; }
-.top .loaded { margin-left: auto; }
+.top h1 { font: 800 1.15rem/1.2 var(--title); letter-spacing: -.01em; margin: 0; white-space: nowrap; }
+.top p { margin: 0; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+/* Takes whatever room is left and never makes the header wrap: a long batch
+   name shortens with "…" instead. Narrow windows give it a row of its own. */
+.batch-now { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
+.batch-now[hidden] { display: none; }
+.batch-now > * { flex: none; }
+.batch-now .nodraft { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-pick { flex: 0 1 auto;   /* after .batch-now > *, so it can shrink */ min-width: 0; display: inline-flex; align-items: baseline; gap: .45rem; }
+.batch-pick strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 700 .92rem/1.2 var(--title); }
+.batch-pick .quiet { flex: none; }
+.batch-pick[aria-expanded="true"] { border-color: var(--muted); background: var(--hover); }
+.batch-now [data-do="new"] { margin-left: auto; }
+@media (max-width: 1150px) {
+  .top h1 { margin-right: auto; }
+  .batch-now { flex-basis: 100%; order: 9; }
+}
 .button {
   border: 1px solid var(--rule);
   background: var(--paper);
@@ -127,11 +144,34 @@ a.button { color: var(--ink); }
 /* ------------------------------------------------------------------ photos */
 
 .table { background: var(--well); display: flex; flex-direction: column; }
-.table-head { padding: .8rem 1rem .3rem; }
-.table-head h2 { margin: 0; font: 800 1.6rem/1.15 var(--title); letter-spacing: -.015em; }
+.table-head { padding: .8rem 1rem .1rem; }
+.title-row { display: flex; align-items: baseline; gap: .4rem 1rem; }
+.table-head h2 { margin: 0; min-width: 0; font: 800 1.6rem/1.15 var(--title); letter-spacing: -.015em; }
 .table-head h2.untitled { font-style: normal; color: var(--muted); }
-.album-facts { margin: .15rem 0 .6rem; color: var(--muted); font-size: .85rem; max-width: 75ch; }
+.album-facts { margin: .15rem 0 .4rem; color: var(--muted); font-size: .85rem; max-width: 75ch; }
 .album-facts a { color: inherit; }
+
+/* Filters and selection stay put while the photos scroll under them. */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .8rem;
+  padding: .45rem 1rem;
+  background: var(--well);
+  border-bottom: 1px solid var(--rule);
+}
+/* Arrow keys scroll a photo into view below the toolbar, whatever its height
+   (app.js keeps --toolbar-h current). */
+.table { scroll-padding: calc(var(--toolbar-h, 3rem) + .5rem) 0 .75rem; }
+
+/* A basis of 0 keeps the selection buttons on the filters' first line; the
+   filters wrap in the room left. */
+.toolbar .filters { flex: 1 1 0; min-width: 18rem; }
+.toolbar .selbar { flex: none; align-self: flex-start; }
 
 .filters { display: flex; flex-wrap: wrap; gap: .3rem; }
 .filters button {
@@ -199,7 +239,24 @@ a.button { color: var(--ink); }
 
 .details { border-left: 1px solid var(--rule); padding: .9rem 1rem 2rem; }
 .details .preview { display: block; width: 100%; padding: 0; border: 0; background: var(--well); cursor: zoom-in; border-radius: 6px; overflow: hidden; }
-.details .preview img { display: block; width: 100%; max-height: 20rem; object-fit: contain; }
+.details .preview img { display: block; width: 100%; max-height: 8.75rem; object-fit: contain; }
+
+/* The photo stays at the top of the panel while its fields scroll. The
+   negative margins pull it over the panel's padding so nothing shows above. */
+.photo-head {
+  position: sticky;
+  top: -.9rem;
+  z-index: 2;
+  margin: -.9rem -1rem 0;
+  padding: .9rem 1rem .5rem;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.head-line { display: flex; flex-wrap: wrap; gap: 0 .75rem; margin: .35rem 0 0; font-size: .8rem; color: var(--muted); }
+.head-line .needs { margin: 0; font-size: inherit; }
+@media (max-height: 720px) {
+  .details .preview img { max-height: 6.5rem; }
+}
 .details h2 { font: 700 1.2rem/1.25 var(--title); letter-spacing: -.01em; margin: .75rem 0 .15rem; }
 .details h2.untitled { font-style: normal; color: var(--muted); }
 .needs { margin: 0 0 .4rem; color: var(--missing-text); font-size: .85rem; }
@@ -212,8 +269,8 @@ a.button { color: var(--ink); }
 .tag-row + .tag-row { margin-top: .25rem; }
 .tag-row .group { color: var(--muted); font-size: .78rem; margin-right: .1rem; }
 .tag { background: var(--side); border: 1px solid var(--rule); border-radius: 4px; padding: 0 .35rem; font-size: .82rem; }
-.section-head, h3.group { font: 700 1.05rem/1.2 var(--title); letter-spacing: -.005em; margin: 1.6rem 0 .1rem; }
-h3.group:first-of-type { margin-top: 1rem; }
+.section-head, h3.group { font: 700 1.05rem/1.2 var(--title); letter-spacing: -.005em; margin: 1.2rem 0 0; }
+h3.group:first-of-type { margin-top: .8rem; }
 .details .actions { margin: 1.1rem 0 0; }
 .keys { margin-top: 1.25rem; color: var(--muted); font-size: .78rem; }
 kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3rem; background: var(--paper); }
@@ -239,12 +296,9 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 
 .batchbar { padding: .4rem 1rem; border-bottom: 1px solid var(--rule); background: var(--side); font-size: .85rem; }
 .batchbar[hidden] { display: none; }
-.batchbar .current { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.batchbar .current > :last-child { margin-left: auto; }
-.batchbar summary { cursor: pointer; color: var(--muted); }
 .batchbar ul { list-style: none; margin: .4rem 0 .2rem; padding: 0; display: grid; gap: .35rem; }
 .batch { padding: .4rem .6rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; }
-.batch .line strong, .batchbar .current strong { font: 700 .95rem/1.2 var(--title); }
+.batch .line strong { font: 700 .95rem/1.2 var(--title); }
 .batch .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; }
 .batch .line .button { margin-left: auto; }
 .batch .line .button + .button { margin-left: 0; }
@@ -255,7 +309,14 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 
 .draftnote { margin: .75rem 0 0; font-size: .8rem; color: var(--muted); }
 .draftnote strong { color: var(--draft-text); }
-.field { margin: .75rem 0 0; }
+.field { margin: .55rem 0 0; }
+
+/* History and the physical item: label on the left, control on the right. */
+.inline-fields .field { display: grid; grid-template-columns: 8.25rem minmax(0, 1fr); column-gap: .6rem; align-items: center; margin-top: .45rem; }
+.inline-fields .field .lbl { margin: 0; }
+.inline-fields .field .row { flex-direction: column; }
+.inline-fields .field .row select { width: 100%; }
+.inline-fields .field .status { grid-column: 2; }
 .field .lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .15rem; }
 .field input[type="text"], .field textarea, .field select {
   width: 100%;
@@ -306,15 +367,13 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 .photo[aria-selected="true"] .pick { opacity: 1; background: var(--select); border-color: #fff; }
 .photo[aria-selected="true"] .pick::after { content: "✓"; position: absolute; inset: 0; color: #fff; font-size: .9rem; font-weight: 700; line-height: calc(1.4rem - 4px); text-align: center; }
 
-.selbar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .5rem; font-size: .8rem; }
+.selbar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-left: auto; font-size: .8rem; }
 .selbar[hidden] { display: none; }
-.selbar .hint-line { color: var(--muted); margin-right: auto; }
-.selbar .hint-line strong { color: var(--ink); }
-.selbar .button { padding: .1rem .6rem; }
+.selbar .button { padding: .1rem .6rem; font-size: .8rem; }
 
-.multihead { margin-bottom: .2rem; }
 .multihead p { margin: 0 0 .4rem; }
-.multihead .strip { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-bottom: .5rem; }
+.multihead .strip { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.multinote { margin: .6rem 0 0; font-size: .8rem; }
 .multihead .strip img { width: 2.6rem; height: 2.6rem; object-fit: cover; border-radius: 4px; background: var(--well); }
 .chips .tag .count { color: var(--muted); font-size: .75rem; }
 
@@ -376,8 +435,8 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
   color: var(--on-mat);
 }
 .table :focus-visible { outline-color: var(--on-mat); }
-.table .hint, .table .album-facts, .table .selbar .hint-line { color: var(--on-mat-muted); }
-.table .selbar .hint-line strong { color: var(--on-mat); }
+.table .hint, .table .album-facts { color: var(--on-mat-muted); }
+.table .toolbar { background: var(--mat); }
 .table-head h2.untitled { color: var(--on-mat-muted); }
 
 .table .filters button, .table .button {
@@ -401,7 +460,8 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 .gitnote::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; border-radius: 50%; background: var(--draft-text); }
 .top .gitnote { margin-left: .2rem; }
 
-.album-tools { margin: .5rem 0 0; }
+.album-tools { flex: none; }
+.album-tools[hidden] { display: none; }
 .album-tools .button { padding: .1rem .7rem; }
 .album-facts .drafted { color: var(--draft-text); }
 .album-edit { margin: .6rem 0 .2rem; padding: .2rem 1rem 1rem; max-width: 56rem; background: var(--mat-raised); border: 1px solid #2e2e2e; border-radius: 6px; }
@@ -427,6 +487,5 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 .chip.state-rejected, .chip.state-sent_back, .chip.state-conflict { border-color: var(--missing-text); color: var(--missing-text); }
 
 /* A long batch list scrolls inside the bar instead of pushing the page down. */
-.batchbar #batch-list > ul { max-height: 40vh; overflow-y: auto; padding-right: .3rem; }
+.batchbar > ul { max-height: 40vh; overflow-y: auto; padding-right: .3rem; }
 .batch details.changes ul { max-height: 14rem; overflow-y: auto; }
-.album-tools { margin: .5rem 0 .7rem; }
