@@ -32,13 +32,16 @@ from . import fields as F
 
 TOOL_DIR = Path(__file__).resolve().parent.parent    # tools/photos
 ROLES = ("label", "review", "apply")
-DECISIONS = ("approve", "edit", "reject", "send_back")
+DECISIONS = ("approve", "edit", "reject", "send_back", "clear")
 APPLY_RESULTS = ("applied", "conflict", "error")
 _GROUP = {F.PHOTO: "photos", F.ALBUM: "albums"}
 _PERSON = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 # A change's state, from its latest event.
-_DECISION_STATE = {"approve": "approved", "edit": "approved", "reject": "rejected", "send_back": "sent_back"}
+_DECISION_STATE = {"approve": "approved", "edit": "approved", "reject": "rejected", "send_back": "sent_back",
+                   "clear": "pending"}
+# Changes still waiting for a reviewer: what "accept remaining" and "reject remaining" decide.
+_UNDECIDED = ("pending", "conflict")
 _APPLY_STATE = {"applied": "applied", "conflict": "conflict", "error": "approved"}
 
 
@@ -207,11 +210,15 @@ class Store:
     # state
 
     def summary(self, batch: dict) -> dict:
-        """{"status": ..., "changes": {key: {"state", "value", "by", "at", "note"}},
+        """{"status": ..., "changes": {key: {"state", "value", "by", "at", "note", "revision"}},
         "counts": {state: n}, "requests": [batch-level notes for this revision]}.
 
         A change is pending, approved (value is what to write, which may be
-        a reviewer's edit), rejected, sent_back, conflict, or applied.
+        a reviewer's edit), rejected, sent_back, conflict, or applied. A
+        reviewer who clears their decision puts it back to pending; "by" then
+        says who cleared it. "revision" is the submission a review decision
+        was made on (None for apply events and undecided changes), so a
+        decision carried over from before a resubmission can be told apart.
 
         The batch is draft or withdrawn (as its author set it), or, once
         submitted: submitted (nothing decided), in_review, changes_requested,
@@ -219,8 +226,8 @@ class Store:
         rejected (everything rejected).
         """
         chs = {c["key"]: c for c in changes(batch)}
-        states = {k: {"state": "pending", "value": c["to"], "by": None, "at": None, "note": ""}
-                  for k, c in chs.items()}
+        states = {k: {"state": "pending", "value": c["to"], "by": None, "at": None, "note": "",
+                      "revision": None} for k, c in chs.items()}
         requests = []
         for e in self.events(batch["id"]):
             if e["kind"] == "reviews" and e["decision"] == "request_changes":
@@ -241,7 +248,7 @@ class Store:
                 state = _APPLY_STATE[e["result"]]
                 value = states[c["key"]]["value"]
             states[c["key"]] = {"state": state, "value": value, "by": e["person"], "at": e["at"],
-                                "note": e.get("note", "")}
+                                "note": e.get("note", ""), "revision": e.get("revision")}
             if e["kind"] == "applied" and e["result"] == "error":
                 states[c["key"]]["error"] = True
 
@@ -455,8 +462,8 @@ class Store:
         return batch
 
     def decide(self, bid: str, key: str, decision: str, value=None, note: str = "") -> None:
-        """Approve, edit (approve with the reviewer's value), reject, or send
-        back (with a note) one change."""
+        """Approve, edit (approve with the reviewer's value), reject, send
+        back (with a note), or clear (back to undecided) one change."""
         self.decide_many(bid, {key: (decision, value, note)})
 
     def decide_many(self, bid: str, decisions: dict) -> None:
@@ -490,17 +497,26 @@ class Store:
             events.append(event)
         self._append("reviews", bid, events)
 
-    def accept_all(self, bid: str, target: str | None = None, tid: str | None = None) -> int:
+    def accept_remaining(self, bid: str, target: str | None = None, tid: str | None = None) -> int:
         """Approve every change still waiting for a decision (pending or
-        conflict), in the whole batch or for one photo or album. Returns how
-        many were approved."""
+        conflict), in the whole batch or for one photo or album. Changes
+        already decided keep their decision. Returns how many were approved."""
+        return self._decide_remaining(bid, "approve", target, tid)
+
+    def reject_remaining(self, bid: str, target: str | None = None, tid: str | None = None) -> int:
+        """Reject every change still waiting for a decision, like
+        accept_remaining: approvals already made stand."""
+        return self._decide_remaining(bid, "reject", target, tid)
+
+    def _decide_remaining(self, bid, decision, target, tid):
+        self._require("review")
         batch = self._reviewable(bid)
         states = self.summary(batch)["changes"]
         keys = [c["key"] for c in changes(batch)
-                if states[c["key"]]["state"] in ("pending", "conflict")
+                if states[c["key"]]["state"] in _UNDECIDED
                 and (target is None or (c["target"] == target and c["id"] == str(tid)))]
         if keys:
-            self.decide_many(bid, {k: ("approve", None, "") for k in keys})
+            self.decide_many(bid, {k: (decision, None, "") for k in keys})
         return len(keys)
 
     def request_changes(self, bid: str, note: str) -> None:

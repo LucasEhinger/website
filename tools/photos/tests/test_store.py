@@ -182,16 +182,81 @@ def test_self_review_is_allowed_and_latest_decision_wins(ann, lucas):
     assert ann.summary(ann.batch(bid))["changes"]["photo/1/title"]["state"] == "approved"
 
 
-def test_accept_all_for_one_photo_or_the_batch(ann, lucas):
+def test_accept_remaining_for_one_photo_or_the_batch(ann, lucas):
     bid = ann.create_batch()["id"]
     ann.set_change(bid, "photo", "1", "title", "", "a")
     ann.set_change(bid, "photo", "2", "title", "", "b")
     ann.add_tag(bid, "2", "camelot")
     ann.submit(bid)
-    assert lucas.accept_all(bid, "photo", "2") == 2
+    assert lucas.accept_remaining(bid, "photo", "2") == 2
     assert lucas.summary(lucas.batch(bid))["counts"] == {"pending": 1, "approved": 2}
-    assert lucas.accept_all(bid) == 1
+    assert lucas.accept_remaining(bid) == 1
     assert lucas.status(bid) == "approved"
+
+
+def test_remaining_never_overturns_a_decision(ann, lucas):
+    bid = submitted_batch(ann)
+    lucas.decide(bid, "photo/1/title", "reject")
+    assert lucas.accept_remaining(bid) == 2
+    assert lucas.summary(lucas.batch(bid))["changes"]["photo/1/title"]["state"] == "rejected"
+
+    bid = submitted_batch(ann)
+    lucas.decide(bid, "photo/1/title", "approve")
+    lucas.decide(bid, "photo/1/date_taken", "edit", value={"date": "1993", "granularity": 8})
+    assert lucas.reject_remaining(bid) == 1                                   # only the tag
+    s = lucas.summary(lucas.batch(bid))
+    assert s["counts"] == {"approved": 2, "rejected": 1}
+    assert s["changes"]["photo/1/date_taken"]["value"] == {"date": "1993", "granularity": 8}
+    assert s["status"] == "approved"                                          # partly approved
+    assert lucas.reject_remaining(bid) == 0                                   # nothing left: no event written
+
+
+def test_reject_remaining_for_one_photo(ann, lucas):
+    bid = ann.create_batch()["id"]
+    ann.set_change(bid, "photo", "1", "title", "", "a")
+    ann.set_change(bid, "photo", "2", "title", "", "b")
+    ann.submit(bid)
+    assert lucas.reject_remaining(bid, "photo", "1") == 1
+    assert lucas.summary(lucas.batch(bid))["counts"] == {"rejected": 1, "pending": 1}
+
+
+def test_remaining_needs_the_review_role(ann, stores):
+    bid = submitted_batch(ann)
+    with pytest.raises(NotAllowed):
+        stores["viewer"].accept_remaining(bid)
+    with pytest.raises(NotAllowed):
+        stores["viewer"].reject_remaining(bid)
+
+
+def test_clearing_a_decision(ann, lucas):
+    bid = submitted_batch(ann)
+    lucas.decide(bid, "photo/1/title", "reject")
+    lucas.decide(bid, "photo/1/date_taken", "send_back", note="Which March?")
+    assert ann.status(bid) == "changes_requested"
+    lucas.decide_many(bid, {"photo/1/title": ("clear", None, ""), "photo/1/date_taken": ("clear", None, "")})
+    s = ann.summary(ann.batch(bid))
+    st = s["changes"]["photo/1/title"]
+    assert (st["state"], st["value"], st["by"], st["note"]) == ("pending", "Camelot roof", "lucas", "")
+    assert s["status"] == "submitted"                                         # nothing decided any more
+    assert lucas.accept_remaining(bid) == 3                                   # cleared changes count as remaining
+
+
+def test_clearing_an_edit_restores_the_labelers_value(ann, lucas):
+    bid = submitted_batch(ann)
+    lucas.decide(bid, "photo/1/date_taken", "edit", value={"date": "1993", "granularity": 8})
+    lucas.decide(bid, "photo/1/date_taken", "clear")
+    st = ann.summary(ann.batch(bid))["changes"]["photo/1/date_taken"]
+    assert st["state"] == "pending" and st["value"] == DATE
+
+
+def test_clear_takes_no_value_and_cant_undo_a_write(ann, lucas):
+    bid = submitted_batch(ann)
+    with pytest.raises(ValueError):
+        lucas.decide(bid, "photo/1/title", "clear", value="x")
+    lucas.accept_remaining(bid)
+    lucas.record_apply(bid, {"photo/1/title": {"result": "applied", "old": "", "new": "Camelot roof"}})
+    with pytest.raises(NotAllowed):
+        lucas.decide(bid, "photo/1/title", "clear")
 
 
 def test_send_back_then_resubmit(ann, lucas):
@@ -208,7 +273,9 @@ def test_send_back_then_resubmit(ann, lucas):
     s = ann.summary(ann.batch(bid))
     assert s["status"] == "in_review"
     assert s["changes"]["photo/1/title"]["state"] == "approved"       # unchanged: approval still counts
+    assert s["changes"]["photo/1/title"]["revision"] == 1             # ...made on the first submission
     assert s["changes"]["photo/1/date_taken"]["state"] == "pending"   # changed: needs a new look
+    assert s["changes"]["photo/1/date_taken"]["revision"] is None
 
 
 def test_resubmitting_unchanged_clears_a_send_back(ann, lucas):
@@ -248,7 +315,7 @@ def test_apply_flow(ann, lucas):
     bid = submitted_batch(ann)
     with pytest.raises(NotAllowed):
         lucas.record_apply(bid, {"photo/1/title": {"result": "applied"}})   # not approved yet
-    lucas.accept_all(bid)
+    lucas.accept_remaining(bid)
     with pytest.raises(NotAllowed):
         ann.record_apply(bid, {"photo/1/title": {"result": "applied"}})     # ann can't apply
     lucas.record_apply(bid, {
@@ -267,14 +334,14 @@ def test_apply_flow(ann, lucas):
         ann.set_change(bid, "photo", "1", "title", "", "Other")
     ann.submit(bid)
 
-    assert lucas.accept_all(bid) == 1                                         # the conflict, looked at again
+    assert lucas.accept_remaining(bid) == 1                                   # the conflict, looked at again
     lucas.record_apply(bid, {"photo/1/date_taken": {"result": "applied", "new": DATE}})
     assert ann.status(bid) == "applied"
 
 
 def test_apply_error_leaves_it_approved(ann, lucas):
     bid = submitted_batch(ann)
-    lucas.accept_all(bid)
+    lucas.accept_remaining(bid)
     lucas.record_apply(bid, {"photo/1/title": {"result": "error", "note": "rate limited"}})
     st = ann.summary(ann.batch(bid))["changes"]["photo/1/title"]
     assert st["state"] == "approved" and st["error"] and st["note"] == "rate limited"
@@ -282,7 +349,7 @@ def test_apply_error_leaves_it_approved(ann, lucas):
 
 def test_applier_can_send_back(ann, lucas, stores):
     bid = submitted_batch(ann)
-    ann.accept_all(bid)
+    ann.accept_remaining(bid)
     lucas.decide(bid, "photo/1/title", "send_back", note="Title looks like a filename")
     assert ann.status(bid) == "changes_requested"
 

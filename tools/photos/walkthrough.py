@@ -72,7 +72,7 @@ cf.submit(bid)
 show(cf, bid)
 
 step("lucasehinger reviews: approves most, makes the date 'circa', rejects a tag, sends the credit back")
-lucas.accept_all(bid, "album", "900")
+lucas.accept_remaining(bid, "album", "900")
 lucas.decide(bid, "photo/111/title", "approve")
 lucas.decide(bid, "photo/111/date_taken", "edit", value={"date": "1993", "granularity": 8}, note="Only sure of the year")
 lucas.decide(bid, "photo/111/tags_add/construction", "reject", note="Too vague")
@@ -87,7 +87,7 @@ show(cf, bid)
 print("   (decisions on unchanged fields still count; the changed credit needs a new look)")
 
 step("cfolinus approves the rest of their own batch (self-review is allowed)")
-cf.accept_all(bid)
+cf.accept_remaining(bid)
 show(cf, bid)
 
 step("Only the applier can record writes to Flickr")

@@ -22,6 +22,7 @@ sys.path.insert(0, str(TOOL_DIR))
 
 from labeling import fields as F                       # noqa: E402
 from labeling import gitnote                           # noqa: E402
+from labeling import review                            # noqa: E402
 from labeling.flickr import MISSING, COUNTED, FlickrError, Reader, load_site   # noqa: E402
 from labeling.store import NotAllowed, changes as batch_changes, open_store   # noqa: E402
 
@@ -99,9 +100,7 @@ def create_app(reader: Reader, store) -> Flask:
                 return p
         raise LookupError(f"no photo {photo_id} in album {album_id}")
 
-    def flickr_of(p, field):
-        """A photo's value for one field on Flickr, in the tool's form."""
-        return p["history"].get(field) if field in F.HISTORY or field == "item" else p[field]
+    flickr_of = review.flickr_value
 
     def value_now(target, album_id, tid, field):
         """What Flickr has now for one field, in the tool's form."""
@@ -332,6 +331,93 @@ def create_app(reader: Reader, store) -> Flask:
     def git_status():
         """Label files not yet committed or pushed (read-only)."""
         return jsonify(gitnote.status(store.dir))
+
+    @app.get("/api/status")
+    def status():
+        """What the header's status menu shows: who you are, when Flickr was
+        last read, and label files not yet committed or pushed."""
+        person = store.people[store.me]
+        return jsonify(me=store.me, name=person["name"], roles=person["roles"],
+                       flickr_fetched_at=reader.fetched_at(), git=gitnote.status(store.dir))
+
+    # ------------------------------------------------------------- reviewing
+    #
+    # Seeing other people's batches in full takes the review or apply role;
+    # the store checks the role for each decision too.
+
+    def require_reviewer():
+        if not (store.can("review") or store.can("apply")):
+            raise NotAllowed(f"{store.me} needs the review or apply role for this")
+
+    def detail(bid, **extra):
+        return jsonify(dict(review.batch_detail(reader, store, bid, refresh()), **extra))
+
+    @app.get("/api/review")
+    def review_queue():
+        """Batches waiting for a reviewer, most recently submitted first."""
+        require_reviewer()
+        return jsonify(batches=review.queue(reader, store))
+
+    @app.get("/api/review/<bid>")
+    def review_batch(bid):
+        """One batch, change by change. ?refresh=1 reads Flickr afresh, so
+        "changed on Flickr since" is right; the page asks for that when it
+        opens a batch."""
+        require_reviewer()
+        return detail(bid)
+
+    @app.post("/api/review/<bid>/decide")
+    def review_decide(bid):
+        """{"decisions": [{"key", "decision", "value" (for edit), "note"}]}.
+        decision is approve, edit, reject, send_back (needs a note) or clear."""
+        require_reviewer()
+        items = body().get("decisions")
+        if not isinstance(items, list) or not items or not all(isinstance(d, dict) for d in items):
+            raise F.InvalidValue("no decisions")
+        decisions = {}
+        for d in items:
+            if not isinstance(d.get("key"), str) or not isinstance(d.get("decision"), str):
+                raise F.InvalidValue("each decision needs a key and a decision")
+            note = d.get("note") or ""
+            if not isinstance(note, str):
+                raise F.InvalidValue("a note is text")
+            decisions[d["key"]] = (d["decision"], d.get("value"), note)
+        with lock:
+            store.decide_many(bid, decisions)
+            return detail(bid)
+
+    @app.post("/api/review/<bid>/remaining")
+    def review_remaining(bid):
+        """Accept or reject every change still undecided, in the batch or for
+        one photo or album: {"action": "accept" | "reject", "target", "id"}.
+        Decisions already made stand."""
+        require_reviewer()
+        data = body()
+        action, target = data.get("action"), data.get("target")
+        if action not in ("accept", "reject"):
+            raise F.InvalidValue('action must be "accept" or "reject"')
+        if target is not None and (target not in F.TARGETS or data.get("id") in (None, "")):
+            raise F.InvalidValue("say which photo or album, or neither for the whole batch")
+        with lock:
+            how = store.accept_remaining if action == "accept" else store.reject_remaining
+            n = how(bid, target, str(data["id"]) if target else None)
+            return detail(bid, decided=n)
+
+    @app.post("/api/review/<bid>/request-changes")
+    def review_request_changes(bid):
+        """Send the whole batch back to its author: {"note": "..."}."""
+        require_reviewer()
+        note = body().get("note") or ""
+        if not isinstance(note, str):
+            raise F.InvalidValue("a note is text")
+        with lock:
+            store.request_changes(bid, note)
+            return detail(bid)
+
+    @app.get("/api/housekeeping")
+    def housekeeping():
+        """Tags and history notes that need a hand edit to _data/photos.yml."""
+        return jsonify(review.housekeeping(reader, store))
 
     @app.errorhandler(F.InvalidValue)
     def invalid(e):
