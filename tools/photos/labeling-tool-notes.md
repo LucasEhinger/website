@@ -1,0 +1,412 @@
+# Photo labeling tool: design notes
+
+A tool for adding missing information (dates, places, descriptions, credits,
+and where each photo came from) to the club's Flickr archive, which
+`/about/photos` displays. Flickr stays the source of truth: approved changes
+are written to Flickr, and the photo page shows them with no extra work.
+
+As of December 2026 the archive has 21 albums and 269 photos. Six albums are
+titled "Unlabeled" and many photos are undated. It will grow to hundreds of
+albums.
+
+This document has two parts:
+
+- **[The prototype](#the-prototype)**: what we're building now, for two
+  people (cfolinus and Lucas). Nothing is built yet.
+- **[Later](#later)**: what changes when more people use it.
+
+---
+
+# The prototype
+
+## What it is
+
+A small local web app. You run `python tools/photos/labeler.py` and open
+`localhost:5000`.
+
+```
+ browser (localhost)        Python server                 shared state
+ ───────────────────        ─────────────                 ────────────
+ Label / Review / Apply ──► REST API ──► storage module ──► tools/photos/labels/*.json
+ pages (plain JS)               │                             ▲ git pull / push
+                                ├──► Flickr (public key, read; cached on disk)
+                                └──► Flickr (OAuth, write) ◄── applier's machine only
+```
+
+- **Python and Flask** on the server; **plain JavaScript** in the page, like the
+  rest of the site, so there's no build step.
+- **Reads** use the same public API key as the photo page
+  (`_data/photos.yml`), cached on disk so browsing doesn't hit Flickr's rate
+  limit.
+- **State** (suggestions, reviews, apply records) is JSON files in the repo,
+  written to disk as you work. You share them with `git pull` and `git push`
+  yourselves: the app never commits or pushes. It does show a read-only note
+  ("2 batches changed since your last commit") so unpushed work is obvious.
+- **Writes** to Flickr happen only on the applier's machine, which holds the
+  API secret and OAuth token in a gitignored file. Nothing secret goes in the
+  repo.
+- **Nothing is published.** `tools/` is in Jekyll's `exclude` list in
+  `_config.yml`, so none of this ends up on the site.
+
+Three choices keep later versions easy to build (see [Later](#later)): every
+write records a person's ID, the server checks roles on every request rather
+than the page only hiding buttons, and all storage goes through one module.
+
+## Branches
+
+Work happens in Lucas's fork (`LucasEhinger/website`):
+
+- `photo-viewer`: the photo page and full-screen viewer.
+- `photo-labels`: branched from `photo-viewer`; the labeling tool and its data.
+
+Merge `photo-viewer` into `photo-labels` after each viewer change, so the
+labeling branch stays current. Merge `photo-labels` into `photo-viewer` only at
+checkpoints. Neither goes to `mitoc/website` until both the viewer and the
+labeling tool are ready.
+
+- **Label data comes along when `photo-labels` is merged.** That's harmless,
+  since `tools/` is never published. Before the `mitoc/website` PR, decide
+  whether that history (a record of who changed what) belongs in the club repo.
+- **Both branches edit `_data/photos.yml`.** Keep edits to separate sections
+  to avoid merge conflicts.
+
+## Roles
+
+There are three abilities. A person can have any combination.
+
+| | Label | Review | Apply |
+|---|---|---|---|
+| Browse; see missing info, pending changes and tag housekeeping | ✓ | ✓ | ✓ |
+| Create, edit, submit or withdraw own batches; add new tags | ✓ | — | — |
+| See status and notes | own batches | all | all |
+| Approve, reject or edit a field; send a batch back | — | ✓ (own batches too) | — |
+| Send approved changes back | — | — | ✓ |
+| Dry run; write approved changes to Flickr | — | — | ✓ |
+
+For the prototype both people label and review, and only Lucas applies, since
+the Flickr API secret is on his machine. Reviewing your own batches is allowed;
+the log records when it happens.
+
+Grouping tags isn't done in the app: it's a hand edit to `_data/photos.yml`,
+reviewed in the commit like any other change (see [Tags](#tags)).
+
+Roles are set in a committed `tools/photos/roles.yml`. Each person sets who
+they are in a gitignored `tools/photos/local.yml`. There is no login: it works
+on the honor system.
+
+## Workflow
+
+```
+Labeler                        Reviewer                        Applier (Lucas)
+───────                        ────────                        ───────────────
+git pull; run app
+Label page: pick an album,
+  select photos, fill fields
+  (saved as you go)
+Submit batch;
+  commit and push ───────────► git pull; Review page:
+                               3-way view per field
+                               approve / reject / edit / note
+"My batches" shows   ◄──────── commit and push
+  status and notes
+(fix and resubmit if
+ sent back)                                                  ► git pull; Apply page:
+                                                               fresh check against Flickr
+                                                               dry run → Apply
+                                                               commit and push the record
+                                                               /about/photos shows the
+                                                               changes once its cache expires
+```
+
+Split albums between you ("I'll take Unlabeled 1–3") to avoid labeling the
+same photos. A "pending" badge on photos and a warning at review time catch
+the occasional overlap, and the apply step's conflict check is the backstop.
+
+### Batch status
+
+A batch's status follows from its files:
+
+```
+draft → submitted → in review ─┬→ approved ─→ applied
+                               │     └──(applier sends back)──┐
+                               ├→ changes requested ◄──────────┘
+                               │        └→ labeler edits → submitted
+                               └→ rejected
+apply finds Flickr changed → conflict → back to review
+```
+
+A batch can also be partly approved: decisions are per field, and the applier
+writes the approved fields.
+
+## Fields
+
+### Photos
+
+| Field | In the tool | Stored on Flickr as |
+|---|---|---|
+| Title | text | photo title |
+| Description | text area | photo description, above the credit line |
+| Date taken | date + precision | `date_taken` + granularity: 0 exact, 4 month, 6 year, 8 circa |
+| Tags | free text, suggesting existing tags | tags |
+| Credit | type + name | last line of the description |
+| History | see below | machine tags |
+
+Photos can't be moved between albums in the tool.
+
+### Albums
+
+Title, description, credit and history. An album's credit and history are
+defaults: "apply to album" copies them onto each photo, and each photo can
+then be changed (usually to fill in its own physical-item location).
+
+### Credit
+
+A type, chosen from a list, plus a name typed freely. The name box suggests
+names already used, so "Joe Holmes" doesn't also become "J. Holmes".
+
+| Type | Written as | Means |
+|---|---|---|
+| Photo by | `Photo: Jane Doe.` | the person who took it |
+| Provided by | `Provided by Joe Holmes.` | whoever supplied the copy, when the photographer isn't known |
+
+The tool writes the line itself, always as the last line of the description,
+in exactly this form. That's the form the photo page reads (`PHOTO_CREDIT` in
+`_pages/about/photos.md`); it also falls back to a credit in the album's
+description. When the photographer is unknown and nobody provided it (a photo
+found in the office), leave the credit empty: the history fields record that.
+
+Description and credit are one Flickr field but two fields in the tool, so a
+reviewer sees a credit change on its own and not buried in a description edit.
+
+### History
+
+Where a photo came from, to help match physical items to digital ones. Public
+on Flickr, but the photo page doesn't show it. The labeling tool shows it,
+lets you edit it, and lets you filter by it (for example, "digitized: unknown"
+to find scans whose origin hasn't been recorded).
+
+| Field | Choices | Machine tag |
+|---|---|---|
+| How we got it | found in MITOC office · donated · taken for the club · unknown · other | `mitoc:acquired=found` |
+| Original | print · slide/transparency · negative · digital · unknown · other | `mitoc:original=slide` |
+| How it was digitized | phone photo · flatbed scanner · sent out for slide scanning · born digital · unknown · other | `mitoc:digitized=slidescan` |
+| Physical item | free text | `mitoc:item="Slide box 3, sleeve 14"` |
+
+Choosing **other** opens a text box. The choice and the text are stored as two
+tags (`mitoc:acquired=other` and `mitoc:acquirednote="found at Camelot"`), so
+a value never has to hold a colon or be parsed apart.
+
+To check in phase 2: whether Flickr includes machine tags in the ordinary
+`tags` extra the photo page reads. If it does, the photo page needs a small
+change on `photo-viewer` to hide them, or they'll show up as tags.
+
+### Tags
+
+Adding a tag should be easy; grouping one should take deliberate effort.
+
+- **Adding a tag** is a Flickr change and goes through label → review → apply
+  like any other. Labelers can type any tag. The box suggests existing ones and
+  shows the stored form as you type (`ice climbing → iceclimbing`, since the
+  photo page keeps only letters and digits; see `normalizeTag`). A new tag
+  appears on the site in the "More" row with no further step.
+- **Tags are suggested as additions or removals**, never as a full
+  replacement, so two people's suggestions don't overwrite each other.
+- **Grouping a tag** means editing `tag_groups` in `_data/photos.yml` by hand
+  and committing it. Labelers can't create or assign groups, but they can
+  attach a note ("suggest grouping under Place") that the reviewer sees.
+- **Tag housekeeping**: a read-only page listing what needs that hand edit:
+  - tags in no group;
+  - tags of more than one word with no display name in `tag_labels`
+    (`iceclimbing` needs one to show as "ice climbing");
+  - "other" history values that recur, which may deserve a proper choice.
+
+### Not in the prototype
+
+People's names in photos. See [Later](#later).
+
+## The screens
+
+```
+LABEL                                         REVIEW (batch by lucas, 14 changes)
+┌────────┬──────────────────────┬─────────┐   ┌──────────────────────────────────────────┐
+│Albums  │ ▢▢▢▢▢▢  thumbnails   │ Edit    │   │ [thumb] Photo 5412… "Unlabeled 3 – 07"    │
+│Unlab 1 │ ▢▣▣▣▢▢  ●=missing    │ panel   │   │ field   on Flickr | they saw | proposed   │
+│ (16 ●) │ ▢▢▢▢▢▢  ✎=drafted    │ (mixed) │   │ date    —         | —        | Mar 1993 ✓✗✎│
+│Unlab 2 │         ◆=pending    │         │   │ tags    +camelot +construction       ✓✗✎ │
+└────────┴──────────────────────┴─────────┘   │ [Accept all for this photo]              │
+ My batches: 1 in review · 2 applied          │ note to labeler: [______________]        │
+ 2 batches changed since your last commit     │ [Accept all] [Request changes] [Reject]  │
+                                              └──────────────────────────────────────────┘
+```
+
+**Label**
+
+- Albums on the left, with a count of photos missing information; a filter for
+  missing fields and history values.
+- A thumbnail grid. Badges show what's missing (●), what you've drafted (✎),
+  and what has a pending suggestion in someone else's batch (◆). Clicking a
+  photo opens it large, since faces and signs in old scans need a close look.
+- An edit panel. With several photos selected (shift-click a range, or
+  "select all in album"), it shows matching values and "mixed" for the rest;
+  setting a field sets it on all of them.
+- "My batches": each of your batches, its status, the decision on each field,
+  and reviewers' notes.
+- Keyboard: arrow keys move between photos; a key jumps to the next photo
+  missing information.
+
+**Review**
+
+- A queue of submitted batches.
+- For each changed field, three values: what's on Flickr now, what the labeler
+  saw when they wrote the suggestion, and what they propose. If the first two
+  differ, the photo changed since; it's flagged.
+- Approve, reject or edit each field, or "accept all for this photo" and
+  "accept all in batch". A note can go back with the decision; "request
+  changes" sends the batch back to its author.
+- A warning when another pending batch touches the same field.
+
+Showing other people's pending values inside the label edit panel is deferred
+until the trial run shows whether it's needed.
+
+**Apply** (applier only)
+
+- Approved changes, grouped by photo, checked fresh against Flickr. Anything
+  whose current value no longer matches what the labeler saw is flagged as a
+  conflict and not written.
+- A dry run showing exactly what will be written, then Apply.
+- "Send back" returns a change to review with a note.
+
+## Files
+
+```
+tools/photos/
+  labeler.py                 run this
+  roles.yml                  who can label, review, apply (committed)
+  local.yml                  who you are; applier's credential path (gitignored)
+  .cache/                    Flickr read cache (gitignored)
+  labels/
+    batches/<batch>.json     written only by the batch's author
+    reviews/<batch>.<person>.json   written only by that reviewer
+    applied/<batch>.json     written only by the applier
+```
+
+**Each file has exactly one writer**, so the two of you never get a merge
+conflict in label data. When there are several review files for one batch,
+the latest decision on each field wins. Batch names are
+`<person>-<yyyymmdd>-<n>`, unique without coordination. JSON is written
+pretty-printed with sorted keys, so diffs on GitHub are readable.
+
+A batch holds only changed fields, each with the value the labeler saw
+(`from`) and the suggestion (`to`):
+
+```json
+{
+  "id": "cfolinus-20261228-1",
+  "author": "cfolinus",
+  "revision": 1,
+  "submitted_at": "2026-12-28T20:00:00Z",
+  "photos": {
+    "54123456789": {
+      "date_taken": { "from": null, "to": { "date": "1993-03", "granularity": 4 } },
+      "tags_add": ["camelot", "construction"],
+      "credit": { "from": null, "to": { "type": "photo", "name": "Joe Holmes" } },
+      "history": { "digitized": { "from": null, "to": "slidescan" } }
+    }
+  },
+  "albums": {
+    "72177720312345678": {
+      "title": { "from": "Unlabeled", "to": "Camelot construction, 1993" }
+    }
+  },
+  "notes": { "54123456789": "Suggest grouping 'construction' under Program?" }
+}
+```
+
+A review file records a decision (approve, reject, edit with a new value, or
+send back), a note, and a time for each field, against a batch revision. An
+apply record lists each field written, its old and new value, and the time,
+or why it wasn't written (conflict, error).
+
+## Applying to Flickr
+
+The applier needs the Flickr API key and secret and an OAuth token with write
+permission for the club account. They live outside the repo; `local.yml`
+points to them. The `flickrapi` Python package handles OAuth.
+
+Flickr calls:
+
+| Change | Call | Note |
+|---|---|---|
+| Title, description, credit | `flickr.photos.setMeta` | Needs title and description together; description and credit combine into one |
+| Date taken | `flickr.photos.setDates` | `date_taken` and `date_taken_granularity` |
+| Add tags, history | `flickr.photos.addTags` | Quote values with spaces |
+| Remove a tag | `flickr.photos.removeTag` | Needs the tag's ID, from `flickr.photos.getInfo` |
+| Album title, description | `flickr.photosets.editMeta` | Needs the title every time |
+
+- Flickr allows about 3,600 calls an hour per key. A few hundred changes is
+  well within that, but pause and retry on rate-limit errors.
+- Every write goes in the apply record with its old value, and a small undo
+  script can put old values back from it.
+- The photo page caches the album index in the browser, so applied changes
+  appear once that cache expires.
+
+The apply mode is built and tested against a stand-in for Flickr that records
+the calls it would make. `tools/photos/APPLY_HANDOFF.md` (written in phase 6)
+tells Lucas, or a Claude session on his machine, how to set up OAuth, run the
+first real test on one photo, check the result, and undo it.
+
+## Build order
+
+0. ~~Create `photo-labels`~~ (done 2026-12-28) and settle this plan.
+1. **Data and storage**: the file formats, statuses, the pending-change index,
+   person IDs on every write, with `pytest` tests. Add the gitignore entries.
+2. **Read-only browser**: Flask app, Flickr read cache, album list and photo
+   grid, missing-info badges. Check how Flickr returns machine tags.
+3. **Label mode**: edit panel, selecting several photos, drafts saved as you
+   go, credit and history fields, tag entry with suggestions, album fields,
+   pending badges, "My batches", the unpushed-changes note.
+4. **Review mode**: three-way comparison, decisions per field, "accept all"
+   shortcuts, notes, conflict warnings, tag housekeeping.
+5. **Trial run**: each person labels an "Unlabeled" album and reviews the
+   other's. Fix what you trip over.
+6. **Apply mode**: dry run, conflict check, writes, apply record, undo script,
+   tested against the stand-in for Flickr; write `APPLY_HANDOFF.md`.
+7. **Real test** on Lucas's machine, on one photo, then one album. If needed,
+   hide machine tags on the photo page (on `photo-viewer`).
+
+---
+
+# Later
+
+What changes once more people use the tool. None of this is in the prototype.
+
+## Hosting and sign-in
+
+The goal is a tool that anyone in the club can use, with or without a GitHub
+account, and that bots can't spam. In between, it can be used by trusted club
+members with GitHub accounts, as the prototype is.
+
+The same pages can run against a hosted server, with the storage module
+switched from JSON files in git to a database. Options for sign-in:
+
+- MITOC trip-site accounts, if that site can act as a login provider (to check
+  with whoever runs it);
+- Google sign-in with a list of allowed people;
+- invite links;
+- an access gate in front of the hosted app.
+
+The roles stay the same: many labelers, a few reviewers, and whoever holds the
+Flickr credentials applies. Volunteers never hold the API secret.
+
+## Suggestions from the photo page
+
+A "Suggest info" link in the photo page's full-screen viewer, opening the
+tool (or a form) for that photo, so anyone browsing can fill in what they
+know.
+
+## People's names
+
+Should the archive name people in photos? It's valuable history, but it's
+personal information on a public page. Approaches include naming only with
+consent, or keeping names in a file only moderators hold rather than on
+Flickr.
