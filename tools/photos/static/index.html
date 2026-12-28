@@ -12,13 +12,17 @@
 <body>
   <header class="top">
     <h1>MITOC photo labeling</h1>
+    <nav class="tabs" id="tabs" aria-label="Screens"></nav>
+    <!-- Label only: the batch you're editing. -->
     <div class="batch-now" id="batch-now" hidden></div>
-    <p class="gitnote" id="gitnote" hidden></p>
-    <p class="who" id="who"></p>
-    <button type="button" class="button" id="reload" aria-describedby="loaded">Reload from Flickr</button>
-    <span class="visually-hidden" id="loaded"></span>
+    <div class="status" id="status">
+      <button type="button" class="button status-button" id="status-button" aria-expanded="false" aria-controls="status-menu"></button>
+      <div class="status-menu" id="status-menu" hidden></div>
+    </div>
   </header>
   <p class="problem" id="problem" role="alert" hidden></p>
+
+  <div class="view" data-view="label">
   <section class="batchbar" id="batchbar" aria-label="Your batches" hidden></section>
 
   <main class="layout">
@@ -55,6 +59,20 @@
       <p class="hint">Select a photo to see what's known about it.</p>
     </aside>
   </main>
+  </div>
+
+  <main class="view placeholder" data-view="review" hidden>
+    <h2>Review</h2>
+    <p>Approving, editing and rejecting suggestions comes here next.</p>
+  </main>
+  <main class="view placeholder" data-view="tags" hidden>
+    <h2>Tags</h2>
+    <p>Tags and notes that need a hand edit to <code>_data/photos.yml</code> will be listed here.</p>
+  </main>
+  <main class="view placeholder" data-view="apply" hidden>
+    <h2>Apply</h2>
+    <p>Coming in phase 6: approved changes, checked against Flickr, then written to it.</p>
+  </main>
 
   <div class="viewer" id="viewer" hidden>
     <img id="viewer-img" alt="">
@@ -64,6 +82,7 @@
   <datalist id="tag-suggest"></datalist>
   <datalist id="credit-names"></datalist>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/common.js"></script>
+  <script src="/static/label.js"></script>
 </body>
 </html>

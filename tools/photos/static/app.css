@@ -40,8 +40,9 @@ button, input { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------------ header */
 
-/* One row: the title, the batch you're editing (which takes the spare room),
-   then git, who you are and Reload. It wraps only on narrow windows. */
+/* One row: the title, the tabs, the batch you're editing (Label only; it
+   takes the spare room), then the status menu. It wraps only on narrow
+   windows. */
 .top {
   display: flex;
   flex-wrap: wrap;
@@ -63,10 +64,57 @@ button, input { font: inherit; color: inherit; }
 .batch-pick .quiet { flex: none; }
 .batch-pick[aria-expanded="true"] { border-color: var(--muted); background: var(--hover); }
 .batch-now [data-do="new"] { margin-left: auto; }
+body:not([data-tab="label"]) .batch-now { display: none; }
+
+/* The screens. The open one is a pale tab, like a selected filter. */
+.tabs { display: flex; gap: .2rem; }
+.tabs a {
+  padding: .2rem .6rem;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs a:hover { color: var(--ink); background: var(--hover); }
+.tabs a[aria-current="page"] { color: #111111; background: var(--ink); }
+
+/* Who you are, Flickr and git, behind one button at the right. */
+.status { position: relative; margin-left: auto; flex: none; }
+.status-button { display: inline-flex; align-items: center; gap: .4rem; }
+.status-button[aria-expanded="true"] { border-color: var(--muted); background: var(--hover); }
+.status-button .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--draft-text); }
+.status-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + .35rem);
+  z-index: 20;
+  width: 20rem;
+  padding: .2rem .9rem .8rem;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+}
+.status-menu section + section { border-top: 1px solid var(--rule); }
+.status-menu h2 { margin: .7rem 0 .1rem; font: 700 .92rem/1.25 var(--title); }
+.status-menu p { margin: .15rem 0; font-size: .85rem; white-space: normal; }
+.status-menu .quiet { color: var(--muted); }
+.status-menu .small { font-size: .78rem; }
+.status-menu .unshared { color: var(--draft-text); }
+.status-menu .button { margin-top: .4rem; }
+
 @media (max-width: 1150px) {
-  .top h1 { margin-right: auto; }
   .batch-now { flex-basis: 100%; order: 9; }
 }
+
+/* ------------------------------------------------------------------ screens */
+
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view[hidden] { display: none; }
+.placeholder { padding: 2rem; color: var(--muted); }
+.placeholder h2 { margin: 0 0 .4rem; color: var(--ink); font: 800 1.6rem/1.15 var(--title); }
 .button {
   border: 1px solid var(--rule);
   background: var(--paper);
@@ -454,11 +502,7 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 .table .photo[aria-selected="true"] .pick { background: var(--on-mat); border-color: var(--mat); }
 .table .photo[aria-selected="true"] .pick::after { color: #111111; }
 
-/* ---------------------------------------------------- album panel, batches, git */
-
-.gitnote { margin: 0; font-size: .82rem; color: var(--muted); }
-.gitnote::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; border-radius: 50%; background: var(--draft-text); }
-.top .gitnote { margin-left: .2rem; }
+/* ---------------------------------------------------------- album panel, batches */
 
 .album-tools { flex: none; }
 .album-tools[hidden] { display: none; }

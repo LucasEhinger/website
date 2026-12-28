@@ -18,7 +18,8 @@ def client(tmp_path):
 
 def test_page_and_session(client):
     assert b"MITOC photo labeling" in client.get("/").data
-    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/common.js").status_code == 200
+    assert client.get("/static/label.js").status_code == 200
     assert client.get("/api/session").json == {"me": "ann", "name": "Ann", "roles": ["label", "review"]}
 
 

@@ -1,13 +1,13 @@
-// The photo labeling tool's page: browse albums and photos, see what each is
-// missing, and suggest changes to one photo at a time (phase 3a). Edits are
-// saved as you leave each field, into your current draft batch. Everything
-// comes from the local server (labeler.py), which reads Flickr and keeps the
-// batches; the page never decides a suggestion's starting value.
+// The Label screen: browse albums and photos, see what each is missing, and
+// suggest changes to one photo or several at a time. Edits are saved as you
+// leave each field, into your current draft batch. Everything comes from the
+// local server (labeler.py), which reads Flickr and keeps the batches; the
+// page never decides a suggestion's starting value. Shared helpers and the
+// header are in common.js.
 'use strict';
-(function () {
-  const $ = (id) => document.getElementById(id);
-  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-                  'August', 'September', 'October', 'November', 'December'];
+(function (L) {
+  const { $, api, post, esc, showProblem, plural, dateText, creditText, tagLabel, normTag, shown, grow,
+    FIELD_NAMES, STATUS, STATE_WORDS } = L;
 
   const state = {
     config: null,
@@ -19,7 +19,6 @@
     selection: new Set(),   // every selected photo, always including `selected`
     anchor: null,     // where a shift-click range starts
     albumEditing: false,   // the album's edit panel is open
-    fetchedAt: null,  // when the album list was read from Flickr
     albumQuery: '',   // what's typed in the album search
     batchListOpen: false,   // "My batches" is open
     session: null,    // who is using the tool and what they can do
@@ -34,80 +33,18 @@
 
   // ------------------------------------------------------------- helpers
 
-  function api(path, opts) {
-    opts = opts || {};
-    const init = { method: opts.method || 'GET' };
-    if (opts.body !== undefined) {
-      init.headers = { 'Content-Type': 'application/json' };
-      init.body = JSON.stringify(opts.body);
-    }
-    return fetch(path, init).then((r) => r.json().then((body) => {
-      if (!r.ok) throw new Error(body.error || r.statusText);
-      return body;
-    }));
-  }
-  const post = (path, body) => api(path, { method: 'POST', body: body || {} });
-
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  }
-
-  function showProblem(err) {
-    const p = $('problem');
-    if (!err) { p.hidden = true; return; }
-    p.textContent = err.message || String(err);
-    p.hidden = false;
-  }
-
-  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
-
-  // "Loaded from Flickr … ago" lives in the Reload button's tooltip and its
-  // screen-reader description, to keep the header to one line.
-  function showLoaded() {
-    const text = ago(state.fetchedAt);
-    $('loaded').textContent = text;
-    $('reload').title = text;
-  }
-
-  function ago(seconds) {
-    if (!seconds) return '';
-    const mins = Math.round((Date.now() / 1000 - seconds) / 60);
-    if (mins < 1) return 'Loaded from Flickr just now';
-    if (mins < 60) return 'Loaded from Flickr ' + plural(mins, 'minute') + ' ago';
-    return 'Loaded from Flickr ' + plural(Math.round(mins / 60), 'hour') + ' ago';
-  }
-
-  function dateText(d) {
-    if (!d) return '';
-    const [y, m, day] = d.date.split('-');
-    if (d.granularity === 8) return 'circa ' + y;
-    if (d.granularity === 6) return y;
-    if (d.granularity === 4) return MONTHS[+m - 1] + ' ' + y;
-    return +day + ' ' + MONTHS[+m - 1] + ' ' + y;
-  }
-
-  function creditText(c) {
-    return c ? state.config.credit_types[c.type] + ' ' + c.name : '';
-  }
-
-  function tagLabel(t) { return state.config.tag_labels[t] || t; }
-
   const counted = (p) => p.missing.filter((m) => state.config.counted.includes(m));
   const isUntitledAlbum = (a) => a.missing.includes('title');
 
   // --------------------------------------------------------- the address
 
-  // #album=<id>&photo=<id>, so a reload comes back to the same place.
-  function readHash() {
-    const h = new URLSearchParams(location.hash.slice(1));
-    return { album: h.get('album'), photo: h.get('photo') };
-  }
+  // #/label?album=<id>&photo=<id>, so a reload comes back to the same place.
   function writeHash() {
+    if (!L.isTab('label')) return;
     const h = new URLSearchParams();
     if (state.album) h.set('album', state.album.id);
     if (state.selected) h.set('photo', state.selected);
-    history.replaceState(null, '', '#' + h.toString());
+    L.setParams(h);
   }
 
   // -------------------------------------------------------------- albums
@@ -376,25 +313,7 @@
 
   // ------------------------------------------------- my suggestions (state)
 
-  const canLabel = () => !!state.session && state.session.roles.includes('label');
-  const normTag = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
-
-  const FIELD_NAMES = { title: 'title', description: 'description', date_taken: 'date', credit: 'credit',
-    acquired: 'how we got it', original: 'original', digitized: 'how it was digitized',
-    item: 'physical item', tags_add: 'add tag', tags_remove: 'remove tag' };
-  const STATUS = { draft: 'Draft', submitted: 'Submitted', in_review: 'In review',
-    changes_requested: 'Changes requested', approved: 'Approved', applied: 'Applied',
-    rejected: 'Rejected', withdrawn: 'Withdrawn' };
-
-  // A value as words, for "Flickr has: …" and tooltips.
-  function shown(field, v) {
-    if (v == null || v === '') return field === 'date_taken' ? 'unknown' : field === 'credit' ? 'none' : 'nothing';
-    if (field === 'date_taken') return dateText(v);
-    if (field === 'credit') return creditText(v);
-    const h = state.config.history[field];
-    if (h) return v.choice === 'other' ? 'Other: ' + v.note : (h.choices[v.choice] || v.choice);
-    return String(v);
-  }
+  const canLabel = () => L.can('label');
 
   function applyLabel(label) {
     state.label = label;
@@ -477,7 +396,7 @@
   function afterChange() {
     updateStatuses(); updateMarks(); drawBatchBar(); drawChips();
     if (state.album) drawAlbumHead();
-    refreshGit();
+    L.refreshStatus();
   }
 
   // -------------------------------------------------------- the edit panel
@@ -606,12 +525,6 @@
       elsewhere.map((c) => (c.field === 'tags_add' ? '+' + c.to : '−' + c.from) + ' (' + batchName(c.batch) + ')').join(', ') : '';
   }
 
-  // A text box that starts small and grows with what's in it, up to a limit.
-  function grow(t) {
-    t.style.height = 'auto';
-    t.style.height = Math.min(t.scrollHeight + 2, 200) + 'px';   // + its borders
-  }
-
   function fillSuggestions() {
     $('tag-suggest').innerHTML = state.suggest.tags.map((t) =>
       '<option value="' + esc(t.label) + '" label="' + plural(t.count, 'photo') + '"></option>').join('');
@@ -709,9 +622,6 @@
   }
 
   // ------------------------------------------------------ the batch bar
-
-  const STATE_WORDS = { pending: 'waiting', approved: 'approved', rejected: 'rejected',
-    sent_back: 'sent back', conflict: 'conflict', applied: 'applied' };
 
   // One change in words, for the batch list: "Roof work, date: March 1993".
   function describeChange(c) {
@@ -863,30 +773,6 @@
     });
   }
 
-  // ----------------------------------------------------------- the git note
-
-  let gitTimer = null;
-  function refreshGit() {
-    clearTimeout(gitTimer);
-    gitTimer = setTimeout(() => {
-      api('/api/git-status').then((g) => {
-        // Short in the header; the full sentence is in the tooltip.
-        const el = $('gitnote'), short = [], full = [];
-        if (g.available && g.changed) {
-          short.push('not committed');
-          full.push(plural(g.changed, 'batch', 'batches') + ' changed since your last commit');
-        }
-        if (g.available && g.ahead) {
-          short.push('not pushed');
-          full.push(g.branch + ' is ' + plural(g.ahead, 'commit') + ' ahead of ' + g.upstream);
-        }
-        el.textContent = short.join(', ').replace(/^n/, 'N');
-        el.title = full.join('; ');
-        el.hidden = !short.length;
-      }).catch(() => { $('gitnote').hidden = true; });
-    }, 700);
-  }
-
   // -------------------------------------------------------------- viewer
 
   function openViewer() {
@@ -928,6 +814,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    if (!L.isTab('label')) return;
     if (e.target.closest('input, textarea, select') || e.altKey) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && state.album && $('viewer').hidden && canLabel()) {
       selectAll(); e.preventDefault(); return;
@@ -1041,52 +928,52 @@
   $('viewer-close').addEventListener('click', closeViewer);
   $('viewer').addEventListener('click', (e) => { if (e.target === $('viewer')) closeViewer(); });
 
-  $('reload').addEventListener('click', () => {
-    const b = $('reload');
-    b.disabled = true;
-    b.textContent = 'Reloading…';
-    loadAlbums(true).then(() => state.album && openAlbum(state.album.id, { photo: state.selected, keepFilter: true }))
-      .finally(() => { b.disabled = false; b.textContent = 'Reload from Flickr'; });
-  });
-
   // ---------------------------------------------------------------- start
 
   function loadAlbums(refresh) {
     return api('/api/albums' + (refresh ? '?refresh=1' : '')).then((data) => {
       state.albums = data.albums;
-      state.fetchedAt = data.fetched_at;
-      showLoaded();
       drawAlbums();
       showProblem(null);
     }).catch(showProblem);
   }
 
-  Promise.all([api('/api/config'), api('/api/session'), api('/api/label-state'),
-    api('/api/suggestions').catch(() => ({ tags: [], credits: [] }))]).then(([config, session, label, suggest]) => {
-    state.config = config;
-    state.session = session;
-    state.suggest = suggest;
-    applyLabel(label.label);
-    fillSuggestions();
-    drawBatchBar();
-    refreshGit();
-    const roles = { label: 'label', review: 'review', apply: 'apply to Flickr' };
-    $('who').textContent = session.name;
-    $('who').title = session.name + ' can ' +
-      session.roles.map((r) => roles[r]).join(', ').replace(/, ([^,]*)$/, ' and $1');
-    return loadAlbums(false);
-  }).then(() => {
-    const h = readHash();
-    const first = h.album || (state.albums[0] && state.albums[0].id);
-    if (first) return openAlbum(first, { photo: h.photo });
-  }).catch(showProblem);
+  // Loads once, the first time the screen is shown; after that, showing it
+  // again opens the album in the address if it's a different one.
+  let started = null;
+  function start(params) {
+    state.config = L.app.config;
+    state.session = L.app.session;
+    return Promise.all([api('/api/label-state'),
+      api('/api/suggestions').catch(() => ({ tags: [], credits: [] }))]).then(([label, suggest]) => {
+      state.suggest = suggest;
+      applyLabel(label.label);
+      fillSuggestions();
+      drawBatchBar();
+      return loadAlbums(false);
+    }).then(() => {
+      const first = params.get('album') || (state.albums[0] && state.albums[0].id);
+      if (first) return openAlbum(first, { photo: params.get('photo') });
+    }).catch(showProblem);
+  }
 
-  // Keep "Loaded … ago" current.
-  setInterval(showLoaded, 60e3);
+  L.view('label', {
+    show(params) {
+      if (!started) { started = start(params); return; }
+      started.then(() => {
+        const album = params.get('album');
+        if (album && (!state.album || album !== state.album.id)) openAlbum(album, { photo: params.get('photo') });
+        else writeHash();   // coming back from another screen: put the album back in the address
+      });
+    },
+    reload() {
+      return loadAlbums(true).then(() => state.album && openAlbum(state.album.id, { photo: state.selected, keepFilter: true }));
+    },
+  });
 
   // The sticky toolbar's height, for the grid's scroll padding (see app.css).
   const toolbar = document.querySelector('.toolbar');
   new ResizeObserver(() => {
     document.querySelector('.table').style.setProperty('--toolbar-h', toolbar.offsetHeight + 'px');
   }).observe(toolbar);
-})();
+})(window.Labeler);
