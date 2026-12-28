@@ -12,7 +12,9 @@ albums.
 This document has two parts:
 
 - **[The prototype](#the-prototype)**: what we're building now, for two
-  people (cfolinus and Lucas). Nothing is built yet.
+  people (cfolinus and Lucas). Phases 1 to 3 (storage, a read-only browser,
+  and label mode) are built; see [Picking up the work](#picking-up-the-work)
+  to continue.
 - **[Later](#later)**: what changes when more people use it.
 
 ---
@@ -299,6 +301,20 @@ LABEL                                         REVIEW (batch by lucas, 14 changes
 Showing other people's pending values inside the label edit panel is deferred
 until the trial run shows whether it's needed.
 
+**As built in phase 3**, where it differs from the sketch above:
+
+- "My batches" is a bar across the top, not a strip under the albums, with
+  Submit, Reopen, Rename and Withdraw on each batch and a list of its changes.
+  The unpushed-changes note is in the page header.
+- Album fields are in an "Edit album" panel above the filters, next to "Apply
+  to all photos".
+- The edit panel is grouped (what it shows, when, where it came from, for
+  reviewers) rather than one long list, and tags sit just under the
+  description.
+- Several photos selected: a field that differs shows "Mixed", and a change
+  applies to all of them. Notes to reviewers are per photo, so they're hidden
+  when several are selected.
+
 **Apply** (applier only)
 
 - Approved changes, grouped by photo, checked fresh against Flickr. Anything
@@ -314,7 +330,9 @@ tools/photos/
   labeler.py                 run this: the web server
   labeling/                  fields.py (fields, values, Flickr formats),
                              store.py (files, statuses, roles),
-                             flickr.py (reading Flickr, what's missing)
+                             flickr.py (reading Flickr, what's missing),
+                             gitnote.py (the unpushed-changes note: the app's
+                             only use of git)
   static/                    the page: index.html, app.css, app.js
   tests/                     python -m pytest tools/photos
   walkthrough.py             a made-up label → review → apply cycle, printed step by step
@@ -429,9 +447,10 @@ first real test on one photo, check the result, and undo it.
 2. **Read-only browser** (built 2026-12-28): Flask app, Flickr read cache,
    album list and photo grid, missing-info badges. Check how Flickr returns
    machine tags.
-3. **Label mode**: edit panel, selecting several photos, drafts saved as you
-   go, credit and history fields, tag entry with suggestions, album fields,
-   pending badges, "My batches", the unpushed-changes note.
+3. ~~**Label mode**~~ (built 2026-12-28): edit panel, selecting several
+   photos, drafts saved as you go, credit and history fields, tag entry with
+   suggestions, album fields, "apply to album", pending badges, "My batches",
+   the unpushed-changes note.
 4. **Review mode**: three-way comparison, decisions per field, "accept all"
    shortcuts, notes, conflict warnings, tag housekeeping.
 5. **Trial run**: each person labels an "Unlabeled" album and reviews the
@@ -441,6 +460,169 @@ first real test on one photo, check the result, and undo it.
 7. **Real test** on Lucas's machine, on one photo, then one album. Before
    any history is written to Flickr, make the photo page leave out `mitoc:`
    machine tags (a small change on `photo-viewer`; deferred until then).
+
+## Picking up the work
+
+For whoever starts the next phase, including a new Claude session.
+
+**Where things stand (2026-12-28).** Phases 1 to 3 are committed on
+`photo-labels` (3771770 and adbc279 for phases 1 and 2; phase 3 is the three
+commits after them, `git log --oneline adbc279..`). Nothing is pushed to
+`lucas` yet. Next is phase 4, review mode.
+
+**Working agreements**
+
+- Ask cfolinus before committing, and don't push until asked. Push only to the
+  `lucas` remote (Lucas's fork), never `origin`.
+- Stop and ask when a design question comes up rather than guessing; record
+  the answer in this document.
+- Never put the Flickr API secret or OAuth token in the repo. Reads use only
+  the public key in `_data/photos.yml`.
+- Use the person IDs `cfolinus` and `lucasehinger` as display names; don't
+  invent real names.
+- `tools/photos/labels/` holds real label data. When trying things out, point
+  the server somewhere else (below) so test edits don't end up in a commit.
+
+**Running and checking**
+
+```
+python3 -m pytest tools/photos -q          # 122 tests, all passing
+python3 tools/photos/labeler.py            # http://localhost:5055
+python3 tools/photos/walkthrough.py        # the storage layer end to end
+node --check tools/photos/static/app.js    # syntax check for the page
+```
+
+To try things without touching the real labels, or to be a second person:
+
+```
+python3 tools/photos/labeler.py --labels-dir /tmp/try-labels --port 5056
+python3 tools/photos/labeler.py --labels-dir /tmp/try-labels --me lucasehinger --port 5057
+```
+
+Restart the server after changing Python code; static files are re-read on
+each request. (A server left running from before a Python change answers new
+routes with an HTML 404, which the page reports as "Unexpected token '<'".)
+The first album load reads all of Flickr (about 1.5 s), then the disk cache in
+`.cache/` serves it for an hour; `?refresh=1` or the page's Reload button
+reads Flickr again.
+
+Page behaviour (editing, selecting, undo, batches, album panel) was checked
+with a throwaway script that drives headless Chrome over its DevTools protocol
+and a scratch labels folder; it is not in the repo. To look at the page
+without a person at the browser, a screenshot works too:
+
+```
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+  --disable-gpu --hide-scrollbars --window-size=1440,900 \
+  --virtual-time-budget=8000 --screenshot=/path/to/shot.png \
+  "http://localhost:5055/#album=<album id>&photo=<photo id>"
+```
+
+**What phase 3 built**
+
+- `labeler.py` routes (all thin layers over the store; `InvalidValue` is a 400,
+  `NotAllowed` a 403, a missing batch or photo a 404; writes run under a lock):
+  `GET /api/label-state`, `POST /api/changes` (one or several photos, or an
+  album), `DELETE /api/changes?key=...&key=...`, `POST /api/tags`,
+  `POST /api/notes`, `POST /api/batches` and
+  `POST /api/batches/<id>/{submit,reopen,withdraw,continue,rename}`,
+  `GET /api/suggestions`, `POST /api/apply-to-album`, `GET /api/git-status`.
+  Every write reply carries the person's fresh label state, so the page never
+  has to guess.
+- `labeling/store.py` gained `current_draft`, `my_drafts` and `continue_editing`.
+  `labeling/gitnote.py` is the one place the app runs git.
+- The page (`static/`): the edit panel (grouped as what it shows, when, where
+  it came from, for reviewers), multi-select, the album panel, the batch bar
+  and "My batches", the ✎ and ◆ badges. It uses a dark Lightroom-like palette
+  with Hanken Grotesk headings; colors are variables at the top of `app.css`.
+- The store already has the review and apply actions from phase 1 (`decide`,
+  `decide_many`, `accept_all`, `request_changes`, `record_apply`), tested but
+  with no routes or page yet. "My batches" already shows a reviewer's notes
+  and decisions when those files exist.
+
+**Decisions made in phase 3**
+
+1. **Which batch edits go into.** The first edit starts a draft named after
+   the album. The current draft is whichever of your drafts changed most
+   recently; nothing extra is stored. Submitting leaves no current draft (or
+   the next most recent one), so the next edit starts a fresh batch. "Start a
+   new batch" asks for a name and makes an empty draft current.
+2. **Where `from` comes from.** The server, from the Flickr cache. The page
+   never sends it.
+3. **Apply to album.** Sets a credit and/or any of the three history fields on
+   every photo as ordinary photo changes. A photo that already has a value
+   (on Flickr or in this draft) keeps it unless "Replace values photos
+   already have" is ticked. The credit box starts from the album's credit.
+   The physical item isn't in the panel (it's per item), though the route
+   accepts it.
+4. **Unpushed note.** `git status --porcelain --branch` on the labels folder:
+   how many batches have new or changed files, and whether the branch is
+   ahead of its upstream. Read-only; hidden outside a git repository.
+5. **Suggestions.** Credit names come from every photo and album credit plus
+   drafts. Tags come with how many photos use them.
+6. **Editing something already in a submitted batch of yours.** The field
+   says "You suggested X in <batch> (status)", and the new edit goes into the
+   current draft; reviewers get the two-batches warning.
+7. **Saving.** Each field saves when you leave it, with a "Saved" note and a
+   per-field Undo. Saves go to the server one at a time, in order.
+8. **Reopening.** A reopened batch becomes the current draft. Any other draft
+   stays a draft; "Continue editing" in My batches switches back. Reopening
+   doesn't resubmit, but resubmitting ends any "send back" and "request
+   changes" a reviewer made (see Batch status), so their notes stop showing.
+9. **Selecting several photos.** Shift-click (or shift+arrows) for a range,
+   ⌘/Ctrl-click or the tick box to add or remove one, ⌘/Ctrl+A for all shown.
+   A field that differs shows "Mixed"; changing it changes all of them. A tag
+   change skips photos it doesn't apply to.
+10. **Look.** The page is dark, with the photo grid darkest; orange means
+    missing, pale ink selected, green your own drafts, violet someone else's
+    suggestion.
+
+**Worth knowing for phase 4**
+
+- A batch lists its changes by photo ID only, so "My batches" shows photos
+  outside the open album as "Photo …1877". If review needs a title or album,
+  the batch format would have to record the album for each photo.
+- There is no navigation yet between Label, Review and Apply; the page is the
+  Label screen. Phase 4 needs a way to switch.
+- Reviewing your own batch is allowed, and the log records when it happens.
+- The reviewer's side of a batch is already visible to its author: after a
+  decision, "My batches" lists the decision on each change and the notes. A
+  quick way to see what phase 4 must write is to look at what that bar reads
+  (`summary` in `store.py`, and `drawBatchBar` in `app.js`).
+- Resubmitting ends an earlier "send back" and "request changes" (decisions
+  record the revision they were made on). Approvals and rejections stay
+  unless the labeler changed that value. Review must show which is which.
+- Flickr values come from a cache that lasts an hour. A reviewer's "what's on
+  Flickr now" should be read fresh (`reader.albums(refresh=True)` reads all 21
+  albums in about 1.5 s) or the conflict flag will be wrong.
+
+**Phase 4 questions to settle with cfolinus before building.** Proposed
+answers in italics.
+
+1. How do Label, Review (and later Apply) switch? *Tabs in the page header,
+   `#/review` in the address; Apply appears only for people with that role.*
+2. What's in the review queue? *Every batch that is submitted, in review or
+   changes requested, newest first, yours included (marked "yours"). Drafts,
+   withdrawn, rejected and applied batches aren't listed.*
+3. How is a batch shown? *One block per photo or album, as in the sketch:
+   each changed field with Flickr now, what the labeler saw, and the proposal.
+   A field is flagged when the first two differ, and again when another open
+   batch changes the same field (`pending_index`).*
+4. Where does the page get a photo's album and title, since a batch records
+   only photo IDs? *Look the photo up in the cached albums, refreshing them
+   when a batch is opened. Showing a batch's album in the queue needs no
+   format change.*
+5. Editing a value. *Allowed for every field except tags (approve or reject a
+   tag); it's recorded as an "edit" decision with the new value, which the
+   labeler sees in My batches.*
+6. "Accept all in batch" and "accept all for this photo". *Both only approve
+   changes that are still undecided; they never overturn a rejection.*
+7. Tag housekeeping. *A read-only page listing tags in no group, multi-word
+   tags with no `tag_labels` entry, and "other" history values that recur, as
+   described under Tags.*
+8. What a reviewer's note to the labeler can say. *Per change when sending
+   back; per batch for "request changes"; both are required to be non-empty
+   (the store already enforces that).*
 
 ---
 
