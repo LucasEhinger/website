@@ -1,0 +1,138 @@
+/* The Review screen: the queue of batches on the left, one batch on the
+   right. Colors follow app.css: pale ink for the open batch, green for
+   approved, orange for rejected or sent back, violet for someone else's
+   suggestion. Amber is new here: Flickr has changed since the labeler looked. */
+
+:root { --warn: #e0b44c; }
+
+.review-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+}
+.review-layout > * { min-height: 0; overflow-y: auto; }
+
+/* ------------------------------------------------------------------- queue */
+
+.queue { background: var(--side); border-right: 1px solid var(--rule); }
+.queue-head { position: sticky; top: 0; padding: .7rem .8rem .5rem; background: var(--side); border-bottom: 1px solid var(--rule); }
+.queue-head h2 { margin: 0; font: 700 .98rem/1.25 var(--title); }
+.queue-count { margin: .15rem 0 0; font-size: .78rem; color: var(--muted); }
+.queue ul { list-style: none; margin: 0; padding: .3rem; }
+.qitem {
+  display: grid;
+  gap: .1rem;
+  width: 100%;
+  padding: .45rem .5rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.qitem:hover { background: var(--hover); }
+.qitem[aria-current="true"] { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.qitem .name { font: 700 .95rem/1.25 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qitem .by, .qitem .where, .qitem .facts { font-size: .8rem; color: var(--muted); }
+.qitem .where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qitem .facts { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; }
+.qitem .chip { flex: none; }
+
+/* ------------------------------------------------------------- one batch */
+
+.review-batch { background: var(--well); padding: 0 1.2rem 3rem; }
+.review-batch .hint { padding: 1.2rem 0; }
+.review-batch .quiet { color: var(--muted); }
+.review-batch .err { margin: .3rem 0 0; color: #f2a272; font-weight: 600; font-size: .85rem; }
+.review-batch .note { margin: .3rem 0 0; font-size: .88rem; }
+.review-batch .note strong { font-weight: 600; }
+
+.rb-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -1.2rem;
+  padding: .8rem 1.2rem .7rem;
+  background: var(--well);
+  border-bottom: 1px solid var(--rule);
+}
+.rb-head h2 { margin: 0; font: 800 1.5rem/1.15 var(--title); letter-spacing: -.015em; display: flex; align-items: center; gap: .6rem; }
+.rb-head h2 .chip { font: 500 .75rem/1.5 var(--font); letter-spacing: 0; }
+.rb-facts { margin: .25rem 0 0; font-size: .85rem; color: var(--muted); }
+.rb-facts strong { color: var(--ink); font-weight: 600; }
+.rb-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+.rb-head .button[disabled] { cursor: default; color: var(--muted); opacity: .6; }
+.rb-head .button[aria-expanded="true"] { border-color: var(--muted); background: var(--hover); }
+.closed { margin: .5rem 0 0; color: var(--warn); font-size: .88rem; }
+
+.rb-form { margin: .5rem 0 .2rem; max-width: 42rem; }
+.rb-form label { display: block; margin-bottom: .25rem; font-size: .85rem; color: var(--muted); }
+.rb-form textarea, .rb-form input, .rb-form select {
+  width: 100%;
+  padding: .3rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+.rb-form p { margin: .4rem 0 0; display: flex; align-items: center; gap: .7rem; }
+.rb-form .row { display: flex; gap: .4rem; margin-bottom: .35rem; }
+.rb-form .row select { flex: 0 0 10rem; width: auto; }
+.rb-form .row textarea, .rb-form .row input { flex: 1; }
+
+/* A photo or album, then a table of its changes. */
+/* scroll-margin: a block scrolled into view isn't hidden under the batch's sticky head. */
+.rb-item { scroll-margin-top: 9rem; margin-top: 1.1rem; padding: .8rem .9rem .6rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; }
+.rb-item-head { display: flex; gap: .9rem; align-items: flex-start; }
+.rb-thumb { flex: none; width: 5.5rem; height: 5.5rem; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--well); }
+button.rb-thumb { cursor: zoom-in; }
+.rb-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rb-item-text { flex: 1; min-width: 0; }
+.rb-item h3 { margin: 0; font: 700 1.08rem/1.25 var(--title); }
+.rb-item h3 .kind { margin-right: .3rem; font: 600 .72rem/1 var(--font); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.rb-where { margin: .2rem 0 0; font-size: .83rem; color: var(--muted); }
+.rb-where a { color: inherit; }
+.rb-item-actions { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; font-size: .83rem; }
+
+.rb-changes { width: 100%; margin-top: .7rem; border-collapse: collapse; font-size: .87rem; table-layout: fixed; }
+.rb-changes th, .rb-changes td { padding: .45rem .5rem; text-align: left; vertical-align: top; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.rb-changes thead th { padding-top: 0; border-top: 0; font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.rb-changes thead th:nth-child(1) { width: 9.5rem; }
+.rb-changes thead th:nth-child(5) { width: 30%; }
+.rb-changes tbody th { font-weight: 600; }
+.rb-changes .val { white-space: pre-wrap; }
+.rb-changes tr.sub td { border-top: 0; padding-top: 0; }
+.rb-changes tr.state-approved > th { box-shadow: inset 3px 0 0 var(--draft-text); }
+.rb-changes tr.state-rejected > th, .rb-changes tr.state-sent_back > th { box-shadow: inset 3px 0 0 var(--missing-text); }
+.rb-changes tr.state-conflict > th { box-shadow: inset 3px 0 0 var(--warn); }
+.rb-changes tr.state-rejected td:nth-child(4) .val { text-decoration: line-through; color: var(--muted); }
+
+.flag { display: block; margin-top: .2rem; font-size: .78rem; font-weight: 600; }
+.flag.warn { color: var(--warn); }
+.others { margin: .1rem 0; font-size: .82rem; color: #b9a2ea; }
+
+.decision { font-size: .83rem; }
+.decision .edited { display: block; margin-top: .15rem; color: var(--draft-text); }
+.decision .dnote { display: block; margin-top: .15rem; color: var(--ink); font-style: italic; }
+.dbtns { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+.dbtn {
+  padding: .05rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.dbtn:hover { border-color: var(--muted); }
+.dbtn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #111111; }
+.chip.state-pending { color: var(--muted); }
+
+@media (max-width: 960px) {
+  .review-layout { display: block; }
+  .review-layout > * { overflow: visible; }
+  .queue { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 40vh; overflow-y: auto; }
+}

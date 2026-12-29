@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/review.css">
 </head>
 <body>
   <header class="top">
@@ -67,10 +68,18 @@
   </main>
   </div>
 
-  <main class="view placeholder" data-view="review" hidden>
-    <h2>Review</h2>
-    <p>Approving, editing and rejecting suggestions comes here next.</p>
+  <div class="view" data-view="review" hidden>
+  <main class="review-layout">
+    <nav class="queue" aria-labelledby="queue-title">
+      <div class="queue-head">
+        <h2 id="queue-title">Waiting for review</h2>
+        <p class="queue-count" id="queue-count"></p>
+      </div>
+      <ul id="queue-list"><li class="hint">Loading…</li></ul>
+    </nav>
+    <section class="review-batch" id="review-batch" aria-label="The batch being reviewed"></section>
   </main>
+  </div>
   <main class="view placeholder" data-view="tags" hidden>
     <h2>Tags</h2>
     <p>Tags and notes that need a hand edit to <code>_data/photos.yml</code> will be listed here.</p>
@@ -90,5 +99,6 @@
 
   <script src="/static/common.js"></script>
   <script src="/static/label.js"></script>
+  <script src="/static/review.js"></script>
 </body>
 </html>
