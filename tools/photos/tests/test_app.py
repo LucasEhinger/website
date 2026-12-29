@@ -22,6 +22,8 @@ def test_page_and_session(client):
     assert client.get("/static/label.js").status_code == 200
     assert client.get("/static/review.js").status_code == 200
     assert client.get("/static/review.css").status_code == 200
+    assert client.get("/static/tags.js").status_code == 200
+    assert client.get("/static/tags.css").status_code == 200
     assert client.get("/api/session").json == {"me": "ann", "name": "Ann", "roles": ["label", "review"]}
 
 

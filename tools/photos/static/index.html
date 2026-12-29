@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/review.css">
+  <link rel="stylesheet" href="/static/tags.css">
 </head>
 <body>
   <header class="top">
@@ -80,9 +81,11 @@
     <section class="review-batch" id="review-batch" aria-label="The batch being reviewed"></section>
   </main>
   </div>
-  <main class="view placeholder" data-view="tags" hidden>
-    <h2>Tags</h2>
-    <p>Tags and notes that need a hand edit to <code>_data/photos.yml</code> will be listed here.</p>
+  <main class="view tags-page" data-view="tags" hidden>
+    <div class="tags-inner">
+      <h1 class="tags-title">Tags and notes to tidy</h1>
+      <div id="tags-body"><p class="hint">Loading…</p></div>
+    </div>
   </main>
   <main class="view placeholder" data-view="apply" hidden>
     <h2>Apply</h2>
@@ -100,5 +103,6 @@
   <script src="/static/common.js"></script>
   <script src="/static/label.js"></script>
   <script src="/static/review.js"></script>
+  <script src="/static/tags.js"></script>
 </body>
 </html>

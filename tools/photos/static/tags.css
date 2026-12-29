@@ -1,0 +1,41 @@
+/* The Tags screen: three read-only lists in one readable column. Violet
+   (as in app.css) marks counts from batches still waiting for review. */
+
+.tags-page { overflow-y: auto; background: var(--paper); }
+.tags-inner { width: 100%; max-width: 54rem; margin: 0 auto; padding: 1.4rem 1.5rem 3rem; box-sizing: border-box; }
+.tags-title { margin: 0 0 .35rem; font: 800 1.5rem/1.15 var(--title); }
+.tags-page .lede { margin: 0 0 1.4rem; color: var(--muted); max-width: 44rem; }
+
+.hk { margin: 0 0 2rem; }
+.hk h2 { margin: 0 0 .25rem; font: 700 1.08rem/1.25 var(--title); display: flex; align-items: baseline; gap: .5rem; }
+.hk h2 .n {
+  font: 600 .75rem/1 var(--font);
+  padding: .2rem .45rem;
+  border-radius: 999px;
+  background: var(--side);
+  color: var(--muted);
+}
+.hk .why { margin: 0 0 .6rem; color: var(--muted); max-width: 44rem; }
+.hk .hint { padding: .5rem 0; }
+.hk code { font-size: .92em; }
+
+.hk table { width: 100%; max-width: 44rem; border-collapse: collapse; }
+.hk td { padding: .4rem .6rem .4rem 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
+.hk tr:last-child td { border-bottom: 1px solid var(--rule); }
+.hk td.tagname { width: 45%; }
+.hk td.tagname .as { display: block; font-size: .82rem; color: var(--muted); }
+.hk td.field { width: 9rem; color: var(--muted); }
+.hk td.c { text-align: right; white-space: nowrap; color: var(--muted); font-size: .85rem; }
+.hk .pend { color: #b9a2e8; }   /* --theirs, lightened to read as text */
+
+.snippet { position: relative; max-width: 44rem; margin: 0 0 .8rem; }
+.snippet pre {
+  margin: 0;
+  padding: .6rem 5.5rem .6rem .8rem;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: .85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-x: auto;
+}
+.snippet .button { position: absolute; top: .4rem; right: .4rem; }
