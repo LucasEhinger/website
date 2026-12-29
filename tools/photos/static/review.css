@@ -77,6 +77,7 @@
   color: var(--ink);
   font: inherit;
 }
+.rb-form [hidden] { display: none; }
 .rb-form p { margin: .4rem 0 0; display: flex; align-items: center; gap: .7rem; }
 .rb-form .row { display: flex; gap: .4rem; margin-bottom: .35rem; }
 .rb-form .row select { flex: 0 0 10rem; width: auto; }

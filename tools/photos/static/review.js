@@ -109,10 +109,27 @@
       return;
     }
     const keep = box.scrollTop;
+    const typed = typedValues(box);
     box.innerHTML = headHtml(state.detail) + state.detail.items.map(itemHtml).join('');
+    restoreTyped(box, typed);
     box.scrollTop = keep;
     const focus = box.querySelector('[data-autofocus]');
     if (focus) focus.focus();
+  }
+
+  // What's typed in an open form survives a redraw (after a refused value,
+  // or another decision elsewhere on the page). A field is known by its form
+  // ("edit:<key>", "send:<key>", "request") and its part.
+  const formFields = (box) => box.querySelectorAll('[data-form] [data-part]');
+  const fieldKey = (el) => el.closest('[data-form]').dataset.form + '|' + el.dataset.part;
+  function typedValues(box) {
+    const out = {};
+    formFields(box).forEach((el) => { out[fieldKey(el)] = el.value; });
+    return out;
+  }
+  function restoreTyped(box, typed) {
+    formFields(box).forEach((el) => { const k = fieldKey(el); if (k in typed) el.value = typed[k]; });
+    box.querySelectorAll('.rb-edit').forEach(syncEditor);
   }
 
   function headHtml(d) {
@@ -133,8 +150,8 @@
         '<button type="button" class="button" data-remaining="accept"' + (waiting ? '' : ' disabled') + '>Accept remaining (' + waiting + ')</button>' +
         '<button type="button" class="button" data-remaining="reject"' + (waiting ? '' : ' disabled') + '>Reject remaining (' + waiting + ')</button>' +
         '<button type="button" class="button" data-request="open" aria-expanded="' + state.requesting + '">Request changes…</button></div>' +
-        (state.requesting ? '<div class="rb-form"><label for="request-note">What should ' + esc(b.author) + ' change? The whole batch goes back to them.</label>' +
-          '<textarea id="request-note" rows="2" data-autofocus></textarea>' +
+        (state.requesting ? '<div class="rb-form" data-form="request"><label for="request-note">What should ' + esc(b.author) + ' change? The whole batch goes back to them.</label>' +
+          '<textarea id="request-note" data-part="note" rows="2" data-autofocus></textarea>' +
           '<p><button type="button" class="button" data-request="send">Send back the batch</button> ' +
           '<button type="button" class="link" data-request="cancel">Cancel</button></p></div>' : '');
     return '<div class="rb-head"><h2>' + esc(b.label || b.id) + ' <span class="chip state-' + esc(b.status) + '">' +
@@ -227,8 +244,8 @@
       (isTag(c) ? (c.field === 'tags_add' ? 'adding' : 'removing') + ' it' : '“' + esc(shown(c.field, o.to)) + '”') +
       ' in ' + esc(o.batch) + ' (' + esc((STATUS[o.batch_status] || o.batch_status).toLowerCase()) + ')</p>'));
     if (state.editing === c.key) extra.push(editorHtml(c));
-    if (state.sending === c.key) extra.push('<div class="rb-form"><label for="send-note">What should the labeler check?</label>' +
-      '<input type="text" id="send-note" data-autofocus placeholder="e.g. Is it Joe or Jo Holmes?">' +
+    if (state.sending === c.key) extra.push('<div class="rb-form" data-form="send:' + esc(c.key) + '"><label for="send-note">What should the labeler check?</label>' +
+      '<input type="text" id="send-note" data-part="note" data-autofocus placeholder="e.g. Is it Joe or Jo Holmes?">' +
       '<p><button type="button" class="button" data-send="' + esc(c.key) + '">Send back</button> ' +
       '<button type="button" class="link" data-cancel>Cancel</button></p></div>');
     if (state.errors[c.key]) extra.push('<p class="err">' + esc(state.errors[c.key]) + '</p>');
@@ -264,9 +281,10 @@
       const h = L.app.config.history[c.field];
       control = '<select data-part="choice" aria-label="' + esc(h.label) + '"><option value="">Not recorded</option>' +
         opts(Object.entries(h.choices), v && v.choice) + '</select>' +
-        '<input type="text" data-part="note" aria-label="' + esc(h.label) + ' (other)" placeholder="What is it?" value="' + esc(v ? v.note : '') + '">';
+        '<input type="text" data-part="note" aria-label="' + esc(h.label) + ' (other)" placeholder="What is it?" value="' + esc(v ? v.note : '') + '"' +
+        (v && v.choice === 'other' ? '' : ' hidden') + '>';
     }
-    return '<div class="rb-form rb-edit" data-edit="' + esc(c.key) + '"><label>Approve as:</label><div class="row">' + control + '</div>' +
+    return '<div class="rb-form rb-edit" data-edit="' + esc(c.key) + '" data-form="edit:' + esc(c.key) + '"><label>Approve as:</label><div class="row">' + control + '</div>' +
       '<input type="text" data-part="why" placeholder="Note to the labeler (optional)" aria-label="Note to the labeler">' +
       '<p><button type="button" class="button" data-save="' + esc(c.key) + '">Approve this value</button> ' +
       '<button type="button" class="link" data-cancel>Cancel</button></p></div>';
@@ -375,14 +393,19 @@
     }
   });
 
-  // In an editor: the "other" note shows only for "other"; Enter saves a
-  // one-line box, Escape cancels.
+  // In an editor: the "other" note shows only for "other", and the date's
+  // hint follows its precision. Enter saves a one-line box, Escape cancels.
+  function syncEditor(box) {
+    const choice = box.querySelector('[data-part="choice"]');
+    if (choice) box.querySelector('[data-part="note"]').hidden = choice.value !== 'other';
+    const gran = box.querySelector('[data-part="gran"]');
+    if (gran) box.querySelector('[data-part="date"]').placeholder = SHAPE[gran.value] || '';
+  }
   $('review-batch').addEventListener('change', (e) => {
-    const t = e.target;
-    if (t.dataset.part === 'gran') {
-      const d = t.closest('.rb-edit').querySelector('[data-part="date"]');
-      d.placeholder = SHAPE[t.value] || '';
-    }
+    const box = e.target.closest('.rb-edit');
+    if (!box) return;
+    syncEditor(box);
+    if (e.target.dataset.part === 'choice' && e.target.value === 'other') box.querySelector('[data-part="note"]').focus();
   });
   $('review-batch').addEventListener('keydown', (e) => {
     const box = e.target.closest('.rb-form');
