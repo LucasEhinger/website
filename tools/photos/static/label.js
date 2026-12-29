@@ -122,6 +122,8 @@
       c.target === 'album' && c.id === a.id && c.batch === state.label.current);
     title.textContent = t || 'No title';
     title.className = isUntitledAlbum(a) && t === a.title ? 'untitled' : '';
+    const panelName = document.querySelector('#album-edit .panel-head .name');
+    if (panelName) panelName.textContent = t || 'No title';
     const facts = [];
     if (albumValue('description')) facts.push(esc(albumValue('description')));
     if (albumValue('credit')) facts.push(esc(creditText(albumValue('credit'))) + '.');
@@ -154,18 +156,29 @@
 
   // ---------------------------------------------------------------- grid
 
+  // A title most of the album shares (often the album's own) tells its photos
+  // apart no better than none, so those captions, and untitled ones, give the
+  // photo's number and date instead: "Photo 12, circa 1993".
+  function captionFor(p, i) {
+    const same = state.photos.filter((x) => x.title && x.title === p.title).length;
+    const shared = state.photos.length >= 3 && same > state.photos.length / 2;
+    if (p.title && !shared) return p.title;
+    const date = dateText(p.date_taken);
+    return 'Photo ' + (i + 1) + (date ? ', ' + date : '');
+  }
+
   function drawGrid() {
     const photos = visiblePhotos();
-    $('grid').innerHTML = photos.map((p) => {
+    $('grid').innerHTML = photos.map((p, i) => {
       const miss = counted(p);
       const all = p.missing.map((m) => state.config.missing[m].toLowerCase());
-      return '<div class="photo" role="option" id="photo-' + esc(p.id) + '" data-photo="' + esc(p.id) + '"' +
+      return '<div class="photo' + (p.id === state.selected ? ' active' : '') + '" role="option" id="photo-' + esc(p.id) + '" data-photo="' + esc(p.id) + '"' +
         ' aria-selected="' + state.selection.has(p.id) + '"' +
         (all.length ? ' title="Missing: ' + esc(all.join(', ')) + '"' : '') + '>' +
         '<span class="thumb"><img src="' + esc(p.thumb) + '" alt="" loading="lazy">' +
         '<span class="pick" data-pick="' + esc(p.id) + '" title="Select (add to the selection)"></span></span>' +
         '<span class="marks" data-marks="' + esc(p.id) + '">' + marksHtml(p.id) + '</span>' +
-        '<span class="caption">' + esc(p.title || dateText(p.date_taken) || 'No title') + '</span>' +
+        '<span class="caption">' + esc(captionFor(p, i)) + '</span>' +
         (miss.length ? '<span class="badge" aria-label="' + plural(miss.length, 'thing') + ' missing">' + miss.length + '</span>' : '') +
         '</div>';
     }).join('');
@@ -180,8 +193,11 @@
   // Selecting: a click picks one photo; shift-click picks a range from the
   // last one clicked; ⌘/Ctrl-click or the tick box adds or removes one.
   function showSelection(scroll) {
-    document.querySelectorAll('.photo').forEach((m) =>
-      m.setAttribute('aria-selected', String(state.selection.has(m.dataset.photo))));
+    setAlbumEditing(false);   // picking a photo brings its details back
+    document.querySelectorAll('.photo').forEach((m) => {
+      m.setAttribute('aria-selected', String(state.selection.has(m.dataset.photo)));
+      m.classList.toggle('active', m.dataset.photo === state.selected);   // where the arrow keys move from
+    });
     $('grid').classList.toggle('multi', state.selection.size > 1);
     const el = state.selected && $('photo-' + state.selected);
     if (el) {
@@ -308,7 +324,8 @@
       '<kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move between photos (hold <kbd>Shift</kbd> to select a range), ' +
       '<kbd>⌘/Ctrl</kbd>+<kbd>A</kbd> selects all shown, <kbd>Esc</kbd> clears the selection, ' +
       '<kbd>Enter</kbd> shows one larger, <kbd>N</kbd> jumps to the next photo that needs info, ' +
-      '<kbd>/</kbd> searches albums.</p>';
+      '<kbd>/</kbd> searches albums, <kbd>[</kbd> hides or shows the albums.' +
+      (canLabel() ? ' In a field, <kbd>Esc</kbd> saves it and goes back to the photos.' : '') + '</p>';
   }
 
   // ------------------------------------------------- my suggestions (state)
@@ -701,11 +718,14 @@
   // ------------------------------------------------------- the album panel
 
   // Edit the album's own title, description and credit, and put a credit and
-  // history on all of its photos at once.
+  // history on all of its photos at once. It opens in the right-hand column in
+  // place of the photo details; Done, Esc or picking a photo brings them back.
   function drawAlbumEdit() {
     const box = $('album-edit');
     $('album-edit-toggle').setAttribute('aria-expanded', String(state.albumEditing));
-    if (!state.albumEditing || !state.album || !canLabel()) { box.hidden = true; box.innerHTML = ''; return; }
+    const open = state.albumEditing && state.album && canLabel();
+    $('details').hidden = !!open;
+    if (!open) { box.hidden = true; box.innerHTML = ''; return; }
     const a = state.album, K = (f) => 'album/' + a.id + '/' + f;
     const field = (label, f, control) => '<div class="field" data-field="' + f + '"><span class="lbl">' + label + '</span>' +
       control + '<p class="status" data-status="' + K(f) + '" aria-live="polite"></p></div>';
@@ -717,7 +737,10 @@
       '<option value="">Leave as it is</option>' + opts(Object.entries(h.choices)) + '</select>' +
       '<input type="text" id="ap-' + f + '-note" placeholder="What is it?" aria-label="' + esc(h.label) + ' (other)" hidden></div></div>').join('');
     box.hidden = false;
-    box.innerHTML = '<div class="cols"><section aria-label="About the album">' +
+    box.innerHTML = '<div class="photo-head panel-head"><div><h2>Edit album</h2>' +
+      '<p class="name">' + esc(albumValue('title') || 'No title') + '</p></div>' +
+      '<button type="button" class="button" id="album-done" title="Back to the photo (Esc)">Done</button></div>' +
+      '<section aria-label="About the album">' +
       '<h3 class="group">About this album</h3>' +
       field('Title', 'title', '<input type="text" data-aedit="text" aria-label="Album title" value="' + esc(albumValue('title')) + '">') +
       field('Description', 'description', '<textarea rows="3" data-aedit="text" aria-label="Album description">' + esc(albumValue('description')) + '</textarea>') +
@@ -729,11 +752,26 @@
       '<p class="quiet">Sets these on every photo as ordinary changes you can still undo one by one. Photos that already have a value keep it.</p>' +
       '<div class="field"><span class="lbl">Credit</span><div class="row"><select id="ap-credit-type" aria-label="Credit type for all photos"><option value="">Leave as it is</option>' + opts(types, c && c.type) + '</select>' +
       '<input type="text" id="ap-credit-name" list="credit-names" placeholder="Name" aria-label="Credit name for all photos" value="' + esc(c ? c.name : '') + '"></div></div>' +
-      apHistory +
+      '<div class="inline-fields">' + apHistory + '</div>' +
       '<label class="check"><input type="checkbox" id="ap-overwrite"> Replace values photos already have</label>' +
       '<p class="apply-row"><button type="button" class="button" id="apply-go">Apply to ' + plural(state.photos.length, 'photo') + '</button>' +
-      '<span class="apply-result" id="apply-result" role="status"></span></p></section></div>';
+      '<span class="apply-result" id="apply-result" role="status"></span></p></section>' + albumKeysHelp();
     updateStatuses();
+  }
+
+  function albumKeysHelp() {
+    return '<p class="keys">In a field, <kbd>Esc</kbd> saves it and goes back to the photos. ' +
+      'Elsewhere in this panel, <kbd>Esc</kbd> closes it. Picking a photo closes it too.</p>';
+  }
+
+  function setAlbumEditing(on, focus) {
+    if (state.albumEditing === on) return;
+    const hadFocus = $('album-edit').contains(document.activeElement);
+    state.albumEditing = on;
+    drawAlbumEdit();
+    if (on && focus) { const first = $('album-edit').querySelector('input, textarea'); if (first) first.focus(); }
+    // Focus mustn't stay on something now hidden.
+    if (!on && hadFocus) $('album-edit-toggle').focus();
   }
 
   function onAlbumEdit(t) {
@@ -813,14 +851,47 @@
     }
   }
 
+  // Esc in a field leaves it, which saves it, and goes back to the photos so
+  // the arrow keys and N work again. Tab from the edit panel's last control
+  // does the same instead of leaving the page.
+  function backToGrid(e) {
+    const t = e.target, box = e.currentTarget;
+    if (e.key === 'Escape' && t.matches('input, textarea, select')) {
+      e.preventDefault();
+      t.blur();   // fires "change", which saves
+      // A save that needs one more thing (a date, a credit's name) puts the
+      // cursor in that box; leave it there.
+      if (!document.activeElement || document.activeElement === document.body) $('grid').focus({ preventScroll: true });
+    } else if (e.key === 'Tab' && !e.shiftKey && !e.altKey) {
+      const all = Array.from(box.querySelectorAll('a[href], button, input, select, textarea'))
+        .filter((x) => !x.disabled && x.offsetParent);
+      if (t === all[all.length - 1]) { e.preventDefault(); $('grid').focus({ preventScroll: true }); }
+    }
+  }
+
+  // -------------------------------------------- hiding the album list
+
+  // Hidden, the list folds to a thin "Albums" strip and the photos get its
+  // room. The choice is kept in this browser.
+  const ALBUMS_KEY = 'labeler.albumsHidden';
+  const albumsHidden = () => document.querySelector('.layout').classList.contains('albums-hidden');
+  function setAlbumsHidden(hidden, focusSearch) {
+    const hadFocus = $('albums').contains(document.activeElement);
+    document.querySelector('.layout').classList.toggle('albums-hidden', hidden);
+    try { localStorage.setItem(ALBUMS_KEY, hidden ? '1' : ''); } catch (err) { /* private browsing: just don't remember */ }
+    if (hidden && hadFocus) $('albums-show').focus();   // focus mustn't stay on something now hidden
+    if (!hidden && focusSearch) $('album-search').focus();
+  }
+
   document.addEventListener('keydown', (e) => {
-    if (!L.isTab('label')) return;
+    if (!L.isTab('label') || e.defaultPrevented) return;   // already handled, e.g. Esc closing the album panel
     if (e.target.closest('input, textarea, select') || e.altKey) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && state.album && $('viewer').hidden && canLabel()) {
       selectAll(); e.preventDefault(); return;
     }
     if (e.metaKey || e.ctrlKey) return;
-    if (e.key === '/' && $('viewer').hidden) { $('album-search').focus(); e.preventDefault(); return; }
+    if (e.key === '/' && $('viewer').hidden) { setAlbumsHidden(false, true); e.preventDefault(); return; }
+    if (e.key === '[' && $('viewer').hidden) { setAlbumsHidden(!albumsHidden()); e.preventDefault(); return; }
     if (!$('viewer').hidden) {
       if (e.key === 'Escape') { closeViewer(); e.preventDefault(); }
       return;
@@ -893,8 +964,15 @@
   });
   $('details').addEventListener('change', (e) => { if (e.target.dataset.edit) onEdit(e.target); });
   $('details').addEventListener('keydown', (e) => {
-    if (e.target.id === 'tag-input' && e.key === 'Enter') { addTag(); e.preventDefault(); }
+    if (e.target.id === 'tag-input' && e.key === 'Enter') { addTag(); e.preventDefault(); return; }
+    backToGrid(e);
   });
+  $('album-edit').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.target.matches('input, textarea, select')) { setAlbumEditing(false); e.preventDefault(); return; }
+    backToGrid(e);
+  });
+  $('albums-show').addEventListener('click', () => setAlbumsHidden(false, true));
+  $('albums-hide').addEventListener('click', () => setAlbumsHidden(true));
   $('details').addEventListener('input', (e) => {
     if (e.target.hasAttribute('data-grow')) grow(e.target);
     if (e.target.id !== 'tag-input') return;
@@ -913,7 +991,7 @@
   };
   $('batchbar').addEventListener('click', onBatchClick);
   $('batch-now').addEventListener('click', onBatchClick);
-  $('album-edit-toggle').addEventListener('click', () => { state.albumEditing = !state.albumEditing; drawAlbumEdit(); });
+  $('album-edit-toggle').addEventListener('click', () => setAlbumEditing(!state.albumEditing, true));
   $('album-edit').addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.aedit) onAlbumEdit(t);
@@ -924,6 +1002,7 @@
     if (!t) return;
     if (t.dataset.undo) undo(t.dataset.undo);
     else if (t.id === 'apply-go') applyToAlbum();
+    else if (t.id === 'album-done') setAlbumEditing(false);
   });
   $('viewer-close').addEventListener('click', closeViewer);
   $('viewer').addEventListener('click', (e) => { if (e.target === $('viewer')) closeViewer(); });
@@ -970,6 +1049,8 @@
       return loadAlbums(true).then(() => state.album && openAlbum(state.album.id, { photo: state.selected, keepFilter: true }));
     },
   });
+
+  try { if (localStorage.getItem(ALBUMS_KEY)) setAlbumsHidden(true); } catch (err) { /* not remembered */ }
 
   // The sticky toolbar's height, for the grid's scroll padding (see app.css).
   const toolbar = document.querySelector('.toolbar');

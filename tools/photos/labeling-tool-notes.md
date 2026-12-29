@@ -314,6 +314,11 @@ until the trial run shows whether it's needed.
 - Several photos selected: a field that differs shows "Mixed", and a change
   applies to all of them. Notes to reviewers are per photo, so they're hidden
   when several are selected.
+- Since then (df67ab8, fitting the page to laptop screens): the current batch
+  is in the one-row page header, and its name opens "My batches". The filters
+  stay at the top of the grid as it scrolls. The photo stays at the top of the
+  edit panel while its fields scroll. What's left is under "Laptop usability,
+  next steps" in [Picking up the work](#picking-up-the-work).
 
 **Apply** (applier only)
 
@@ -623,6 +628,48 @@ answers in italics.
 8. What a reviewer's note to the labeler can say. *Per change when sending
    back; per batch for "request changes"; both are required to be non-empty
    (the store already enforces that).*
+
+**Laptop usability, next steps**
+
+The page was measured at common laptop window sizes (1280×700 to 1512×860
+after the browser's own toolbars) and a first round of fixes is in df67ab8.
+Items 1 to 4 below are built on the phase 4 files (`label.js`, the end of
+`app.css`, the album list and right-hand column in `index.html`); item 5 is
+still to do.
+
+1. **Back to the photos from the keyboard.** `Esc` in a field saves it and
+   returns focus to the grid, so `N`, type, `Esc`, `N` needs no clicks.
+   Tabbing past the last field also returns to the grid. (Not ⌘↓: on a Mac it
+   already moves to the end of a text box.)
+2. **Captions and selection.** When most photos share the album's title, show
+   each photo's date or number instead. With several selected, use a thinner
+   outline and let the tick boxes show the selection.
+3. **"Edit album" in the edit panel.** Album editing opens in the right-hand
+   column in place of the photo details (its own `<aside id="album-edit">`),
+   instead of above the grid, where it pushed the photos off screen. The
+   photo selection is kept. Done, `Esc` outside a field, picking a photo
+   (click or arrow key) or opening another album brings the photo details
+   back. (Chosen over a drawer over the grid.)
+4. **Hide and show the album list.**
+   - A "Hide albums" button at the top of the list, and the `[` key (only
+     outside text fields, like `N` and `/`), fold it to a thin strip with an
+     "Albums" button. That gives the grid about 264px, one or two more
+     columns.
+   - `/` opens it if hidden. The choice is remembered in the browser. The key
+     goes in the shortcuts list and the button's tooltip.
+   - Not Tab: it moves between the edit panel's fields and is how keyboard
+     users reach them.
+5. **Narrow windows**, built on the same toggle.
+   - 1150 to 1280px: a narrower album list (about 13rem).
+   - About 760 to 1150px: the list starts hidden and opens over the grid,
+     keeping the grid and edit panel side by side (for working beside Flickr
+     or a notes doc).
+   - Below about 760px: stacked as now, but with the list folded.
+
+Check each with screenshots and measurements at the laptop sizes, using a
+scratch labels folder on a spare port, and leave it uncommitted until
+cfolinus has looked at it on localhost. Once review mode has screens, measure
+them the same way.
 
 ---
 

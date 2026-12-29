@@ -26,11 +26,16 @@
   <section class="batchbar" id="batchbar" aria-label="Your batches" hidden></section>
 
   <main class="layout">
-    <nav class="albums" aria-label="Albums">
+    <nav class="albums" id="albums" aria-label="Albums">
+      <!-- Shown only while the list is hidden: a thin strip that opens it. -->
+      <button type="button" class="albums-rail" id="albums-show" aria-controls="albums" title="Show albums ([)"><span>Albums</span></button>
       <div class="album-search" role="search">
         <label for="album-search" class="visually-hidden">Search albums</label>
         <input type="search" id="album-search" placeholder="Search albums" autocomplete="off" spellcheck="false">
-        <p class="album-count" id="album-count" aria-live="polite"></p>
+        <div class="album-meta">
+          <p class="album-count" id="album-count" aria-live="polite"></p>
+          <button type="button" class="link" id="albums-hide" aria-controls="albums" title="Hide albums ([)">Hide albums</button>
+        </div>
       </div>
       <ul id="album-list"><li class="hint">Loading albums from Flickr…</li></ul>
     </nav>
@@ -44,7 +49,6 @@
           </div>
         </div>
         <p class="album-facts" id="album-facts"></p>
-        <div class="album-edit" id="album-edit" hidden></div>
       </div>
       <!-- Stays at the top of the photos as they scroll. -->
       <div class="toolbar">
@@ -58,6 +62,8 @@
     <aside class="details" id="details" aria-label="Photo details">
       <p class="hint">Select a photo to see what's known about it.</p>
     </aside>
+    <!-- Takes the photo details' place while "Edit album" is open. -->
+    <aside class="details album-edit" id="album-edit" aria-label="Edit album" hidden></aside>
   </main>
   </div>
 

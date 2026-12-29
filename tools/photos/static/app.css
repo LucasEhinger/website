@@ -508,12 +508,20 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 .album-tools[hidden] { display: none; }
 .album-tools .button { padding: .1rem .7rem; }
 .album-facts .drafted { color: var(--draft-text); }
-.album-edit { margin: .6rem 0 .2rem; padding: .2rem 1rem 1rem; max-width: 56rem; background: var(--mat-raised); border: 1px solid #2e2e2e; border-radius: 6px; }
-.album-edit[hidden] { display: none; }
-.album-edit .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 2rem; }
+.album-tools .button[aria-expanded="true"] { background: var(--on-mat); border-color: var(--on-mat); color: #111111; }
+
+/* "Edit album" opens in the right-hand column, in the photo details' place,
+   so the photos stay where they are. */
+.layout > .details { grid-column: 3; grid-row: 1; }
+.details[hidden] { display: none; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.panel-head > div { min-width: 0; }   /* lets a long album name end in "…" */
+.panel-head h2 { margin: 0; }
+.panel-head .name { margin: .2rem 0 0; font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-head .button { flex: none; padding: .1rem .8rem; }
+.album-edit section + section { margin-top: 1.5rem; padding-top: .2rem; border-top: 1px solid var(--rule); }
 .album-edit h3.group { margin-top: .9rem; }
-.album-edit .quiet { margin: .2rem 0 0; font-size: .82rem; color: var(--on-mat-muted); }
-.album-edit .field .lbl { color: var(--on-mat-muted); }
+.album-edit .quiet { margin: .2rem 0 0; font-size: .8rem; }
 .album-edit .check { display: flex; align-items: center; gap: .5rem; margin-top: .9rem; font-size: .85rem; }
 .apply-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .8rem 0 0; }
 .apply-result { font-size: .82rem; color: var(--draft-text); }
@@ -533,3 +541,36 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 /* A long batch list scrolls inside the bar instead of pushing the page down. */
 .batchbar > ul { max-height: 40vh; overflow-y: auto; padding-right: .3rem; }
 .batch details.changes ul { max-height: 14rem; overflow-y: auto; }
+
+/* ------------------------------------------------------- laptop follow-ups */
+
+/* Hiding the album list: it folds to a thin "Albums" strip ([ or the button). */
+.albums-rail { display: none; }
+.layout.albums-hidden { grid-template-columns: 2.25rem minmax(0, 1fr) 22rem; }
+.layout.albums-hidden .albums > :not(.albums-rail) { display: none; }
+.layout.albums-hidden .albums-rail {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  width: 100%;
+  padding: .9rem 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.albums-rail span { writing-mode: vertical-rl; font: 700 .85rem/1 var(--title); letter-spacing: .02em; }
+.albums-rail:hover { background: var(--hover); color: var(--ink); }
+.albums-rail:focus-visible { outline-offset: -3px; }
+.album-meta { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-top: .3rem; }
+.album-meta .album-count { margin: 0 .1rem; }
+.album-meta .link { color: var(--muted); font-size: .78rem; }
+.album-meta .link:hover { color: var(--ink); }
+@media (max-width: 960px) {
+  .layout.albums-hidden .albums-rail { justify-content: flex-start; padding: .5rem 1rem; }
+  .albums-rail span { writing-mode: horizontal-tb; }
+}
+
+/* With several selected, a thin outline and the tick boxes show the
+   selection; the photo the arrow keys move from keeps the full outline. */
+.table .grid.multi .photo[aria-selected="true"]:not(.active) { outline-width: 1px; outline-offset: 2px; }
