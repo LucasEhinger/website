@@ -24,7 +24,11 @@
   // ------------------------------------------------------------- loading
 
   function loadQueue() {
-    return api('/api/review').then((r) => { state.queue = r.batches; drawQueue(); }).catch(showProblem);
+    return api('/api/review').then((r) => {
+      state.queue = r.batches;
+      drawQueue();
+      if (!state.bid) drawBatch();   // its hint depends on whether anything is waiting
+    }).catch(showProblem);
   }
 
   // Opening a batch reads Flickr afresh, so "changed on Flickr since" is right.
@@ -100,8 +104,11 @@
 
   function drawBatch() {
     const box = $('review-batch');
+    // With nothing in the queue, the queue itself says so; this side stays
+    // empty (and folds away when the two stack on a narrow window).
+    box.classList.toggle('empty', !state.bid && !state.queue.length);
     if (!state.bid) {
-      box.innerHTML = '<p class="hint">' + (state.queue.length ? 'Pick a batch on the left to review it.' : 'Nothing is waiting for review.') + '</p>';
+      box.innerHTML = state.queue.length ? '<p class="hint">Pick a batch from the list to review it.</p>' : '';
       return;
     }
     if (!state.detail) {

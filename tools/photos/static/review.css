@@ -136,4 +136,5 @@ button.rb-thumb { cursor: zoom-in; }
   .review-layout { display: block; }
   .review-layout > * { overflow: visible; }
   .queue { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 40vh; overflow-y: auto; }
+  .review-batch.empty { display: none; }
 }
