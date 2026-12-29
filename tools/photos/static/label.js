@@ -873,15 +873,34 @@
 
   // Hidden, the list folds to a thin "Albums" strip and the photos get its
   // room. The choice is kept in this browser.
+  //
+  // In narrow windows (1150px and under) the list always starts folded and
+  // isn't remembered. Opened, it lies over the photos (or, under 760px, above
+  // them), and closes again once an album is picked, on Esc, or on a click
+  // outside it.
   const ALBUMS_KEY = 'labeler.albumsHidden';
+  const NARROW = window.matchMedia('(max-width: 1150px)');
   const albumsHidden = () => document.querySelector('.layout').classList.contains('albums-hidden');
+  const albumsOver = () => !albumsHidden() && getComputedStyle($('albums')).position === 'absolute';
+  function storedHidden() {
+    try { return !!localStorage.getItem(ALBUMS_KEY); } catch (err) { return false; }
+  }
   function setAlbumsHidden(hidden, focusSearch) {
     const hadFocus = $('albums').contains(document.activeElement);
     document.querySelector('.layout').classList.toggle('albums-hidden', hidden);
-    try { localStorage.setItem(ALBUMS_KEY, hidden ? '1' : ''); } catch (err) { /* private browsing: just don't remember */ }
+    if (!NARROW.matches) {
+      try { localStorage.setItem(ALBUMS_KEY, hidden ? '1' : ''); } catch (err) { /* private browsing: just don't remember */ }
+    }
     if (hidden && hadFocus) $('albums-show').focus();   // focus mustn't stay on something now hidden
     if (!hidden && focusSearch) $('album-search').focus();
   }
+  // After picking an album in a narrow window, fold the list and go to the photos.
+  function doneWithAlbums() {
+    if (!NARROW.matches) return;
+    setAlbumsHidden(true);
+    $('grid').focus({ preventScroll: true });
+  }
+  function fitAlbums() { setAlbumsHidden(NARROW.matches || storedHidden()); }
 
   document.addEventListener('keydown', (e) => {
     if (!L.isTab('label') || e.defaultPrevented) return;   // already handled, e.g. Esc closing the album panel
@@ -910,7 +929,19 @@
 
   $('album-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-album]');
-    if (b) openAlbum(b.dataset.album);
+    if (!b) return;
+    openAlbum(b.dataset.album);
+    doneWithAlbums();
+  });
+  // Esc on the list (not in the search box, which has its own) folds it in a narrow window.
+  $('albums').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !NARROW.matches || albumsHidden() || e.target.id === 'album-search') return;
+    setAlbumsHidden(true);
+    e.preventDefault();
+  });
+  // A click outside the list while it lies over the photos closes it.
+  document.addEventListener('pointerdown', (e) => {
+    if (albumsOver() && !$('albums').contains(e.target)) setAlbumsHidden(true);
   });
   // Album search: narrows the list as you type. Enter opens the first match;
   // Escape clears the search and goes back to the photos.
@@ -921,13 +952,15 @@
   $('album-search').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       const first = shownAlbums()[0];
-      if (first) { openAlbum(first.id); $('grid').focus(); }
+      if (first) { openAlbum(first.id); $('grid').focus(); doneWithAlbums(); }
       e.preventDefault();
     } else if (e.key === 'Escape') {
       e.target.value = '';
       state.albumQuery = '';
       drawAlbums();
       $('grid').focus();
+      if (NARROW.matches) setAlbumsHidden(true);
+      e.preventDefault();
     } else if (e.key === 'ArrowDown') {
       const b = document.querySelector('#album-list .album');
       if (b) { b.focus(); e.preventDefault(); }
@@ -1050,7 +1083,8 @@
     },
   });
 
-  try { if (localStorage.getItem(ALBUMS_KEY)) setAlbumsHidden(true); } catch (err) { /* not remembered */ }
+  fitAlbums();
+  NARROW.addEventListener('change', fitAlbums);   // the window crossed 1150px
 
   // The sticky toolbar's height, for the grid's scroll padding (see app.css).
   const toolbar = document.querySelector('.toolbar');

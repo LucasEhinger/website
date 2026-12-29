@@ -462,11 +462,18 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 
 @media (max-width: 960px) {
   body { height: auto; }
+  .top { flex-wrap: wrap; }
+}
+/* The Label screen keeps its columns down to 760px (see "Narrow windows" at
+   the end), so its panels still scroll on their own there. */
+@media (min-width: 761px) and (max-width: 960px) {
+  body:has(.view[data-view="label"]:not([hidden])) { height: 100%; }
+}
+@media (max-width: 760px) {
   .layout { display: block; }
   .layout > * { overflow: visible; }
   .albums { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 45vh; overflow-y: auto; }
   .details { border-left: 0; border-top: 1px solid var(--rule); }
-  .top { flex-wrap: wrap; }
 }
 
 /* ------------------------------------------------- the photos' darker mat */
@@ -566,9 +573,30 @@ kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; bo
 .album-meta .album-count { margin: 0 .1rem; }
 .album-meta .link { color: var(--muted); font-size: .78rem; }
 .album-meta .link:hover { color: var(--ink); }
-@media (max-width: 960px) {
+@media (max-width: 760px) {
   .layout.albums-hidden .albums-rail { justify-content: flex-start; padding: .5rem 1rem; }
   .albums-rail span { writing-mode: horizontal-tb; }
+}
+
+/* Narrow windows. 1151 to 1280px: a narrower album list. 761 to 1150px: the
+   list starts folded and opens over the photos, so the photos and the edit
+   panel stay side by side. 760px and under: everything stacks, list folded.
+   label.js folds the list (without remembering it) at 1150px and under. */
+.layout > .albums { grid-column: 1; grid-row: 1; }
+.layout > .table { grid-column: 2; grid-row: 1; }
+@media (min-width: 1151px) and (max-width: 1280px) {
+  .layout { grid-template-columns: 13rem minmax(0, 1fr) 22rem; }
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .layout, .layout.albums-hidden { position: relative; grid-template-columns: 2.25rem minmax(0, 1fr) 20rem; }
+  .table-head h2 { font-size: 1.3rem; }
+  .layout:not(.albums-hidden) > .albums {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 6;
+    width: 17rem;
+    box-shadow: 6px 0 18px rgba(0, 0, 0, .55);
+  }
 }
 
 /* With several selected, a thin outline and the tick boxes show the

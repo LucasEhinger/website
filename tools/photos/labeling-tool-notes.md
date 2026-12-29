@@ -700,9 +700,8 @@ without a person at the browser, a screenshot works too:
 
 The page was measured at common laptop window sizes (1280×700 to 1512×860
 after the browser's own toolbars) and a first round of fixes is in df67ab8.
-Items 1 to 4 below are built on the phase 4 files (`label.js`, the end of
-`app.css`, the album list and right-hand column in `index.html`); item 5 is
-still to do.
+All five items below are built on the phase 4 files (`label.js`, the end of
+`app.css`, the album list and right-hand column in `index.html`).
 
 1. **Back to the photos from the keyboard.** `Esc` in a field saves it and
    returns focus to the grid, so `N`, type, `Esc`, `N` needs no clicks.
@@ -732,6 +731,10 @@ still to do.
      keeping the grid and edit panel side by side (for working beside Flickr
      or a notes doc).
    - Below about 760px: stacked as now, but with the list folded.
+   - As built: at 1150px and under the list always starts folded and that
+     isn't remembered; opened, it closes after an album is picked, on `Esc`,
+     or (over the grid) on a click outside it. The edit panel is 20rem there.
+     Review and Tags keep their own 960px stacking.
 
 Check each with screenshots and measurements at the laptop sizes, using a
 scratch labels folder on a spare port, and leave it uncommitted until
