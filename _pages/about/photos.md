@@ -160,7 +160,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
 <div class="photo-page">
 
 <form class="photo-controls" onsubmit="return false">
-  <label for="photo-search">Search photos <small class="text-muted">(titles, descriptions and tags)</small></label>
+  <label for="photo-search">Search photos <small class="text-muted">(titles, descriptions, tags and albums)</small></label>
   <div class="photo-search-row">
     <input type="search" id="photo-search" class="form-control" placeholder="Katahdin, Flume, Intervale&hellip;" autocomplete="off">
     <button type="button" class="btn btn-default" id="photo-advanced-toggle" aria-expanded="false" aria-controls="photo-advanced">
@@ -301,73 +301,234 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     });
   }
 
-  // Flickr's search cannot say which album a photo is in, so the page keeps
-  // its own index: every album's photos with their tags and dates, one
-  // request per album, kept for the rest of the visit. Tags, years and
-  // album grouping all work from it; only free text goes back to Flickr.
-  //   album {id, title, desc, count, cover, page, photos[]}
-  //   photo {id, album, title, desc, tags[], year, date, gran, posted, thumb, large, original, ow, oh, page}
-  var INDEX_KEY = 'mitoc-photo-index-v4', INDEX_MAX_AGE = 3600e3;
+  // Everything shown here is as Flickr has it now, in a few requests a visit
+  // (Flickr allows a key about 3,600 an hour, for all visitors together):
+  //   - every photo's title, description, tags and dates, 500 a request;
+  //   - the album list, 500 a request, with each album's last-changed time.
+  // Which photos are in an album takes a request per album, so that comes
+  // from the copy saved when the site was last built (search/photos.json, see
+  // _plugins/flickr_photos_index.rb), or from this browser's own notes, and
+  // only albums changed since are asked about.
+  // Without the saved copy the page still works, with more requests; without
+  // Flickr, it shows the saved copy.
+  //   album {id, title, desc, count, cover, page, updated, photos[], pending, loose}
+  //     pending: which photos are in it is not known yet (see MAX_ALBUMS)
+  //     loose:   not a Flickr album, but the photos that are in none
+  //   photo {id, album, title, desc, tags[], year, date, gran, posted, thumb, mid, large, original, ow, oh, page}
+  var PHOTOS_URL = '{{ "/search/photos.json" | relative_url }}';
+  var FRESH_FOR = 15 * 60e3;   // how long Flickr's answers are reused in this browser
+  var MAX_PAGES = 10;          // with a saved copy to fall back on, only the newest 5,000 photos are checked live
+  var MAX_ALBUMS = 30;         // changed albums asked about per visit; the rest when opened, or next visit
+  var LOOSE = 'unsorted';
   var index = null;    // a promise of the albums
   var loaded = null;   // the albums, once they are in
+  var photosById = {};
 
-  function photoOf(p, albumId) {
-    var tags = p.tags ? p.tags.split(' ') : [];
+  function getJson(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error(url + ': ' + r.status);
+      return r.json();
+    });
+  }
+
+  // This browser's copy of Flickr's answers, shared by its tabs. Storage can
+  // be full or off; the page then just asks Flickr.
+  function recall(key) {
+    try { return JSON.parse(localStorage.getItem('mitoc-photos-1-' + key)); } catch (e) { return null; }
+  }
+  function remember(key, data) {
+    try { localStorage.setItem('mitoc-photos-1-' + key, JSON.stringify(data)); } catch (e) {}
+  }
+  // Flickr's answer if it is recent, or else a new one; an old one is better
+  // than none when Flickr is out of reach.
+  function fresh(key, ask) {
+    var old = recall(key);
+    if (old && Date.now() - old.at < FRESH_FOR) return Promise.resolve(old.data);
+    return ask().then(function (data) { remember(key, { at: Date.now(), data: data }); return data; },
+                      function () { return old ? old.data : null; });
+  }
+
+  // A photo as the saved copy has it (photo_of in the plugin makes the same):
+  // short names, and each image's server, secret and sizes rather than links.
+  function compact(p) {
     // Flickr flags a photo whose file carried no date (a scan, say); its
     // date taken is then just the upload day, so the page treats it as undated.
-    if (p.title === 'dummy name') p.title = '';   // the placeholder some upload tools leave for an empty title
-    var date = p.datetakenunknown === '1' || p.datetakenunknown === 1 ? '' : (p.datetaken || '').slice(0, 10);
+    var unknown = +p.datetakenunknown === 1;
+    var out = {
+      id: p.id, t: p.title === 'dummy name' ? '' : p.title,   // the placeholder some upload tools leave for an empty title
+      d: (p.description && p.description._content) || '', g: p.tags || '',
+      dt: unknown ? '' : (p.datetaken || '').slice(0, 10), up: +p.dateupload || 0, s: p.server, k: p.secret,
+      z: (p.url_w ? 'w' : '') + (p.url_z ? 'z' : '') + (p.url_c ? 'c' : '') + (p.url_l ? 'b' : '')
+    };
+    // How exact the date is: 0 to the second, 4 the month, 6 the year, 8 circa.
+    if (+p.datetakengranularity && !unknown) out.gr = +p.datetakengranularity;
+    if (p.url_o) { out.o = p.url_o; out.ow = +p.width_o || 0; out.oh = +p.height_o || 0; }
+    return out;
+  }
+
+  // Sizes: w 400px, z 640, c 800, b 1024. A photo too small for any of them
+  // has only its original.
+  function imageUrl(p, prefer) {
+    for (var i = 0; i < prefer.length; i++) {
+      if (p.z.indexOf(prefer[i]) >= 0) return 'https://live.staticflickr.com/' + p.s + '/' + p.id + '_' + p.k + '_' + prefer[i] + '.jpg';
+    }
+    return p.o || 'https://live.staticflickr.com/' + p.s + '/' + p.id + '_' + p.k + '.jpg';
+  }
+  function photoOf(p, albumId) {
     return {
-      id: p.id, album: albumId, title: p.title, desc: (p.description && p.description._content) || '', tags: tags,
-      date: date, year: date ? +date.slice(0, 4) : null,
-      // How exact the date is: 0 to the second, 4 the month, 6 the year, 8 circa.
-      gran: +p.datetakengranularity || 0,
-      posted: +p.dateupload || 0,
-      thumb: p.url_w || p.url_z || p.url_c, mid: p.url_z || p.url_c || p.url_w, large: p.url_b || p.url_l || p.url_c || p.url_z || p.url_w,
-      original: p.url_o || '', ow: +p.width_o || 0, oh: +p.height_o || 0,
+      id: p.id, album: albumId, title: p.t, desc: p.d, tags: p.g ? p.g.split(' ') : [],
+      date: p.dt, year: p.dt ? +p.dt.slice(0, 4) : null, gran: p.gr || 0, posted: p.up,
+      thumb: imageUrl(p, 'wzc'), mid: imageUrl(p, 'zcw'), large: imageUrl(p, 'bczw'),
+      original: p.o || '', ow: p.ow || 0, oh: p.oh || 0,
       page: 'https://www.flickr.com/photos/' + USER + '/' + p.id
     };
   }
 
-  function albumPhotos(id) {
-    var out = [];
-    function page(n) {
-      return call('flickr.photosets.getPhotos', { photoset_id: id, user_id: USER, media: 'photos', per_page: 500, page: n,
-                                                   extras: 'description,tags,date_taken,date_upload,url_w,url_z,url_c,url_b,url_l,url_o' })
-        .then(function (j) {
-          j.photoset.photo.forEach(function (p) { out.push(photoOf(p, id)); });
-          return n < +j.photoset.pages ? page(n + 1) : out;
+  // The club's public photos, newest upload first: {photos, all}. `all` is
+  // false when only the newest were fetched, the saved copy having the rest.
+  // That stops only once it is past everything uploaded since the copy was
+  // made, so a big upload shows in full.
+  function livePhotos(saved) {
+    return fresh('photos', function () {
+      var out = [];
+      function page(n) {
+        return call('flickr.people.getPhotos', { user_id: USER, per_page: 500, page: n,
+                                                 extras: 'media,description,tags,date_taken,date_upload,url_w,url_z,url_c,url_l,url_o' })
+          .then(function (j) {
+            out[n - 1] = j.photos.photo.filter(function (p) { return p.media !== 'video'; }).map(compact);
+            return +j.photos.pages;
+          });
+      }
+      function done(all) { return { photos: [].concat.apply([], out), all: all }; }
+      // Four at a time.
+      function from(n, pages, site) {
+        if (n > pages) return done(true);
+        var last = out[n - 2], oldest = last && last.length ? last[last.length - 1].up : Infinity;
+        if (site && n > MAX_PAGES && oldest < site.at) return done(false);
+        var batch = [];
+        for (var i = n; i < n + 4 && i <= pages; i++) batch.push(page(i));
+        return Promise.all(batch).then(function () { return from(n + 4, pages, site); });
+      }
+      return page(1).then(function (pages) { return saved.then(function (site) { return from(2, pages, site); }); });
+    });
+  }
+
+  function liveAlbums() {
+    return fresh('albums', function () {
+      var out = [];
+      function page(n) {
+        return call('flickr.photosets.getList', { user_id: USER, per_page: 500, page: n }).then(function (j) {
+          out = out.concat(j.photosets.photoset.map(function (s) {
+            return { id: s.id, title: s.title._content, desc: s.description._content, count: +s.photos, updated: String(s.date_update), primary: s.primary };
+          }));
+          return n < +j.photosets.pages ? page(n + 1) : out;
         });
+      }
+      return page(1);
+    });
+  }
+
+  // Which photos an album holds, in its order. Kept in this browser until the
+  // album changes, however long that is.
+  var members = recall('members') || {};
+  function askMembers(a) {
+    var ids = [];
+    function page(n) {
+      return call('flickr.photosets.getPhotos', { photoset_id: a.id, user_id: USER, media: 'photos', per_page: 500, page: n }).then(function (j) {
+        ids = ids.concat(j.photoset.photo.map(function (p) { return p.id; }));
+        return n < +j.photoset.pages ? page(n + 1) : ids;
+      });
     }
-    return page(1);
+    return page(1).then(function () { members[a.id] = { updated: a.updated, count: a.count, ids: ids }; return ids; });
+  }
+
+  function fill(a, ids) {
+    a.photos = ids.filter(function (id) { return photosById[id]; }).map(function (id) { return photoOf(photosById[id], a.id); });
   }
 
   function buildIndex() {
-    return call('flickr.photosets.getList', { user_id: USER, per_page: 500, primary_photo_extras: 'url_w,url_z' }).then(function (j) {
-      var list = j.photosets.photoset.map(function (s) {
-        var extra = s.primary_photo_extras || {};
-        return { id: s.id, title: s.title._content, desc: s.description._content, count: +s.photos,
-                 cover: extra.url_w || extra.url_z, page: 'https://www.flickr.com/photos/' + USER + '/albums/' + s.id, photos: [] };
+    var saved = getJson(PHOTOS_URL).catch(function () { return null; });
+    return Promise.all([saved, livePhotos(saved), liveAlbums()]).then(function (got) {
+      var site = got[0], live = got[1], list = got[2] || (site && site.albums);
+      if (!list || !(live || site)) throw new Error('No saved photos, and Flickr could not be reached');
+
+      // Flickr's photos, and the saved copy's for any older than those fetched.
+      // A newer one that Flickr no longer lists was deleted or made private.
+      photosById = {};
+      var oldest = live && live.photos.length ? live.photos[live.photos.length - 1].up : Infinity;
+      if (site && !(live && live.all)) site.photos.forEach(function (p) { if (!live || p.up <= oldest) photosById[p.id] = p; });
+      if (live) live.photos.forEach(function (p) { photosById[p.id] = p; });
+
+      var known = {};
+      if (site) site.albums.forEach(function (a) { known[a.id] = a; });
+      var changed = [], kept = {};
+      var albums = list.map(function (s) {
+        var a = { id: s.id, title: s.title, desc: s.desc, count: s.count, updated: s.updated, primary: s.primary,
+                  page: 'https://www.flickr.com/photos/' + USER + '/albums/' + s.id, photos: [] };
+        var same = [known[s.id], members[s.id]].filter(function (m) { return m && m.updated === s.updated && m.count === s.count; })[0];
+        if (same) a.ids = same.ids;
+        else changed.push(a);
+        if (same && same === members[s.id]) kept[s.id] = same;   // the saved copy's need no note of their own
+        return a;
       });
-      // A few albums at a time, so a big account does not fire every request at once.
-      var queue = list.slice();
+      members = kept;
+
+      // The latest changed first, a few at a time. One that fails, or is past
+      // the limit, makes do with what was known of it, or else its cover.
+      changed.sort(function (a, b) { return b.updated - a.updated; });
+      var queue = changed.slice(0, MAX_ALBUMS);
       function worker() {
         var a = queue.shift();
         if (!a) return Promise.resolve();
-        return albumPhotos(a.id).then(function (ps) { a.photos = ps; return worker(); });
+        return askMembers(a).then(function (ids) { a.ids = ids; }, function () {}).then(worker);
       }
-      return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return list; });
+      return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+        remember('members', members);
+        var placed = {};
+        albums.forEach(function (a) {
+          if (!a.ids) { a.pending = true; a.ids = known[a.id] ? known[a.id].ids : [a.primary]; }
+          fill(a, a.ids);
+          a.ids.forEach(function (id) { placed[id] = true; });
+          var cover = photosById[a.primary];
+          a.cover = cover ? imageUrl(cover, 'wzc') : a.photos.length ? a.photos[0].thumb : '';
+        });
+        var loose = Object.keys(photosById).filter(function (id) { return !placed[id]; })
+          .sort(function (x, y) { return photosById[y].up - photosById[x].up; });
+        if (loose.length) {
+          var some = albums.some(function (a) { return a.pending; });
+          var box = { id: LOOSE, title: 'Unsorted photos', count: loose.length, loose: true,
+                      desc: some ? 'Photos that are not in an album, or whose album has not loaded yet.' : 'Photos that are not in an album yet.',
+                      page: 'https://www.flickr.com/photos/' + USER + '/' };
+          fill(box, loose);
+          box.cover = box.photos[0].thumb;
+          albums.push(box);
+        }
+        return albums;
+      });
+    });
+  }
+
+  // Opening an album whose photos were not asked about yet.
+  function loadPending(a) {
+    return askMembers(a).then(function (ids) {
+      a.pending = false;
+      fill(a, ids);
+      remember('members', members);
+      var mine = {};
+      ids.forEach(function (id) { mine[id] = true; });
+      loaded.forEach(function (box) {
+        if (box.loose) { box.photos = box.photos.filter(function (p) { return !mine[p.id]; }); box.count = box.photos.length; }
+      });
+      loaded = loaded.filter(function (box) { return !box.loose || box.count; });
+      index = Promise.resolve(loaded);
+      lookup.albums = null;
+      textCache = {};
     });
   }
 
   function loadIndex() {
     if (!index) {
-      var cached = null;
-      try { cached = JSON.parse(sessionStorage.getItem(INDEX_KEY)); } catch (e) {}
-      index = cached && Date.now() - cached.at < INDEX_MAX_AGE ? Promise.resolve(cached.albums) : buildIndex().then(function (albums) {
-        try { sessionStorage.setItem(INDEX_KEY, JSON.stringify({ at: Date.now(), albums: albums })); } catch (e) {}
-        return albums;
-      });
+      index = buildIndex();
       index.then(function (albums) { loaded = albums; }, function () { index = null; });
     }
     return index;
@@ -386,22 +547,42 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     });
   }
 
-  // Free-text search: the ids Flickr matches, in its best-match order.
+  // Free-text search, here in the browser: every word typed has to begin a
+  // word in a photo's title, tags, album title or description. Best match
+  // ranks a word found in the title over the tags, the album, then the description.
+  function searchWords(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  }
+  function has(field, w) { return field.indexOf(' ' + w) >= 0; }
   var textCache = {};
-  function textMatches(q) {
-    if (!textCache[q]) {
-      var order = {}, n = 0;
-      var page = function (p) {
-        return call('flickr.photos.search', { user_id: USER, text: q, media: 'photos', per_page: 500, page: p, sort: 'relevance' })
-          .then(function (j) {
-            j.photos.photo.forEach(function (x) { if (!(x.id in order)) order[x.id] = n++; });
-            return p < +j.photos.pages && p < 10 ? page(p + 1) : order;
-          });
-      };
-      textCache[q] = page(1);
-      textCache[q].catch(function () { delete textCache[q]; });
-    }
-    return textCache[q];
+  function textMatches(albums, q) {
+    var qs = searchWords(q);
+    if (!qs.length) return null;
+    var key = qs.join(' ');
+    if (textCache[key]) return textCache[key];
+    var scores = {}, dates = {};
+    albums.forEach(function (a) {
+      var album = a.loose ? '' : ' ' + searchWords(a.title).join(' ');
+      a.photos.forEach(function (p) {
+        if (!p.hay) {
+          p.hay = { t: ' ' + searchWords(p.title).join(' '), d: ' ' + searchWords(p.desc).join(' '),
+                    g: ' ' + p.tags.map(function (t) { return t + ' ' + searchWords(label(t)).join(' '); }).join(' ') };
+        }
+        var score = 0;
+        for (var i = 0; i < qs.length; i++) {
+          var w = qs[i];
+          var s = has(p.hay.t, w) ? 8 : has(p.hay.g, w) ? 4 : has(album, w) ? 2 : has(p.hay.d, w) ? 1 : 0;
+          if (!s) return;
+          score += s;
+        }
+        if (!(p.id in scores) || score > scores[p.id]) scores[p.id] = score;
+        dates[p.id] = p.date;
+      });
+    });
+    var order = {};
+    Object.keys(scores).sort(function (x, y) { return scores[y] - scores[x] || (dates[y] || '').localeCompare(dates[x] || ''); })
+      .forEach(function (id, n) { order[id] = n; });
+    return (textCache[key] = order);
   }
 
   // ---- Tags -------------------------------------------------------------------
@@ -573,6 +754,7 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     var years = {};
     albums.forEach(function (a) { years[a.id] = albumYears(a); });
     return albums.slice().sort(function (a, b) {
+      if (a.loose || b.loose) return !!a.loose - !!b.loose;
       var ya = years[a.id], yb = years[b.id];
       if (!ya || !yb) return !ya - !yb || a.title.localeCompare(b.title);
       return yb.hi - ya.hi || yb.lo - ya.lo || a.title.localeCompare(b.title);
@@ -580,24 +762,24 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
   }
 
   // Browsing: a section per decade (by each album's latest year), newest
-  // first, and a button per decade to jump to it.
+  // first, and a button per decade to jump to it. Photos in no album are last.
   function drawDecades(albums) {
     var sections = [], byKey = {};
     newestFirst(albums).forEach(function (a) {
       var y = albumYears(a);
-      var key = y ? Math.floor(y.hi / 10) * 10 + 's' : 'Undated';
+      var key = a.loose ? 'Unsorted' : y ? Math.floor(y.hi / 10) * 10 + 's' : 'Undated';
       if (!byKey[key]) { byKey[key] = { key: key, albums: [] }; sections.push(byKey[key]); }
       byKey[key].albums.push(a);
     });
     var jump = $('photo-albums-jump');
     jump.innerHTML = sections.map(function (s) {
       return '<button type="button" class="photo-tag" data-jump="' + s.key + '">' + s.key +
-        '<span class="photo-tag-n">' + s.albums.length + '</span></button>';
+        '<span class="photo-tag-n">' + (s.albums[0].loose ? s.albums[0].count : s.albums.length) + '</span></button>';
     }).join('');
     jump.hidden = sections.length < 2;
     $('photo-albums').innerHTML = sections.map(function (s) {
       return '<section class="photo-decade" id="albums-' + s.key + '">' +
-        '<h4 class="photo-decade-head">' + s.key + ' <small>' + plural(s.albums.length, 'album', 'albums') + '</small></h4>' +
+        '<h4 class="photo-decade-head">' + s.key + ' <small>' + (s.albums[0].loose ? 'not in an album yet' : plural(s.albums.length, 'album', 'albums')) + '</small></h4>' +
         '<div class="photo-albums">' + s.albums.map(function (a) { return albumCard(a, null); }).join('') + '</div></section>';
     }).join('');
   }
@@ -681,19 +863,26 @@ Older photos are also in the [photo gallery (2004–2017)](/legacy-gallery/), an
     results.hidden = !(mode === 'album' || (mode === 'search' && state.view === 'photos'));
     if (!index) say(mode === 'search' && state.q ? 'Searching…' : 'Loading photos…');
 
-    Promise.all([loadIndex(), state.q ? textMatches(state.q) : null]).then(function (got) {
+    loadIndex().then(function (albums) {
       if (mine !== request) return;
-      var albums = got[0], textOrder = got[1];
+      var open = state.album && findAlbum(state.album);
+      if (open && open.pending) {
+        say('Loading photos…');
+        return loadPending(open).then(function () { if (mine === request) render(); });
+      }
+      // A photo link without its album, or whose photo has since moved to
+      // another (out of "Unsorted", say): find the album it is in now.
+      var linked = pendingPhoto && findPhoto(pendingPhoto);
+      if (linked && !(open && open.photos.some(function (p) { return p.id === linked.id; }))) {
+        state.album = linked.album;
+        return render();
+      }
+      var textOrder = state.q ? textMatches(albums, state.q) : null;
       var all = [];
       albums.forEach(function (a) { all = all.concat(a.photos); });
       drawTags(state.album ? (albums.filter(function (a) { return a.id === state.album; })[0] || { photos: [] }).photos : all);
       var m = match(albums, textOrder);
       drawHist(m.hist);
-      // A photo link without its album: find the album.
-      if (pendingPhoto && !state.album && findPhoto(pendingPhoto)) {
-        state.album = findPhoto(pendingPhoto).album;
-        return render();
-      }
       if (!state.album) pendingPhoto = '';
       if (mode === 'browse') return showBrowse(albums, all);
       if (mode === 'album') return showAlbum(albums, m);
