@@ -39,3 +39,18 @@ tag_groups:
 
 # The year slider in Advanced search runs from first_year to this year.
 first_year: 1940
+
+# The copy of the Flickr account saved when the site is built
+# (_plugins/flickr_photos_index.rb). It saves visitors' browsers a request per
+# album; new photos show without it being remade.
+# live_url:   the copy on the live site; a build starts from it and asks
+#             Flickr only about what changed since.
+# max_calls:  the most Flickr requests one build makes. Flickr allows a key
+#             about 3,600 an hour, shared with visitors' browsers; albums
+#             left over are picked up by the next build.
+# local_max_age_minutes: while working locally, how long a copy is reused
+#             before Flickr is asked again.
+index:
+  live_url: https://mitoc.mit.edu/search/photos.json
+  max_calls: 1500
+  local_max_age_minutes: 60

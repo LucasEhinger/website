@@ -11,3 +11,6 @@ _bunkhouse_resources/
 
 # Local working notes (not part of the site)
 _notes/
+
+# Local copy of the photo index the build makes (_plugins/flickr_photos_index.rb)
+.cache
